@@ -6,6 +6,7 @@ import {
   isEligibleAuthUser,
   isSchemaMissingError,
   logOut,
+  setupNativeOAuthListener,
   signInWithCredentials,
   signInWithGoogleOAuth,
   supabase,
@@ -314,6 +315,9 @@ const AuthProvider = /* @__PURE__ */ __name(({ children }) => {
       }
     }, "initSession");
     void initSession();
+    const removeNativeOAuth = setupNativeOAuthListener((errMsg) => {
+      if (active && errMsg) setAuthError(errMsg);
+    });
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       const nextUser = session?.user ?? null;
       setAuthUser(nextUser);
@@ -330,6 +334,7 @@ const AuthProvider = /* @__PURE__ */ __name(({ children }) => {
     });
     return () => {
       active = false;
+      removeNativeOAuth();
       sub.subscription.unsubscribe();
     };
   }, [syncUserRecord]);

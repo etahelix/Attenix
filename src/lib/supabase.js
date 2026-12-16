@@ -1,10 +1,15 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 import { createClient } from "@supabase/supabase-js";
+import { Capacitor } from "@capacitor/core";
+import { App as CapacitorApp } from "@capacitor/app";
+import { Browser } from "@capacitor/browser";
 import supabaseConfig from "../../supabase-config.json";
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || supabaseConfig.supabaseUrl;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || supabaseConfig.supabasePublishableKey;
 const SUPABASE_PROJECT_URL = SUPABASE_URL;
+const SUPABASE_GOOGLE_CALLBACK_URL = `${SUPABASE_URL}/auth/v1/callback`;
+const NATIVE_OAUTH_REDIRECT_URL = "com.etahelix.attenix://auth-callback";
 function isTransientTrafficError(error) {
   if (!error || typeof error !== "object") return false;
   const err = error;
@@ -109,20 +114,29 @@ async function testSupabaseConnection() {
 }
 __name(testSupabaseConnection, "testSupabaseConnection");
 const signInWithGoogleOAuth = /* @__PURE__ */ __name(async (redirectPath = "/login") => {
+  const isNative = Capacitor.isNativePlatform();
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const redirectTo = origin ? `${origin}${redirectPath}` : void 0;
-  const inIframe = typeof window !== "undefined" && window.self !== window.top;
+  const redirectTo = isNative
+    ? NATIVE_OAUTH_REDIRECT_URL
+    : origin && origin.startsWith("http")
+    ? `${origin}${redirectPath}`
+    : NATIVE_OAUTH_REDIRECT_URL;
+  const inIframe = !isNative && typeof window !== "undefined" && window.self !== window.top;
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: {
       redirectTo,
-      skipBrowserRedirect: inIframe,
+      skipBrowserRedirect: isNative || inIframe,
       queryParams: {
         prompt: "select_account"
       }
     }
   });
   if (error) throw error;
+  if (isNative && data?.url) {
+    await Browser.open({ url: data.url, windowName: "_self" });
+    return { url: data.url, inIframe: false, nativeBrowser: true };
+  }
   if (inIframe && data?.url && typeof window !== "undefined") {
     try {
       if (window.top) {
@@ -134,6 +148,53 @@ const signInWithGoogleOAuth = /* @__PURE__ */ __name(async (redirectPath = "/log
   }
   return { url: data?.url, inIframe: false };
 }, "signInWithGoogleOAuth");
+const setupNativeOAuthListener = /* @__PURE__ */ __name((onOAuthError) => {
+  if (!Capacitor.isNativePlatform()) return () => {};
+  let removed = false;
+  let handle = null;
+  void CapacitorApp.addListener("appUrlOpen", async ({ url }) => {
+    if (!url || !url.startsWith(NATIVE_OAUTH_REDIRECT_URL)) return;
+    try {
+      await Browser.close();
+    } catch {
+    }
+    try {
+      const parsed = new URL(url.replace("#", "?"));
+      const errDesc = parsed.searchParams.get("error_description") || parsed.searchParams.get("error");
+      if (errDesc) {
+        onOAuthError?.(errDesc.replace(/\+/g, " "));
+        return;
+      }
+      const code = parsed.searchParams.get("code");
+      if (code) {
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        if (error) onOAuthError?.(error.message);
+        return;
+      }
+      const accessToken = parsed.searchParams.get("access_token");
+      const refreshToken = parsed.searchParams.get("refresh_token");
+      if (accessToken && refreshToken) {
+        const { error } = await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken
+        });
+        if (error) onOAuthError?.(error.message);
+      }
+    } catch (err) {
+      onOAuthError?.(err instanceof Error ? err.message : "Failed to complete Google sign-in.");
+    }
+  }).then((listener) => {
+    if (removed) {
+      void listener.remove();
+    } else {
+      handle = listener;
+    }
+  });
+  return () => {
+    removed = true;
+    if (handle) void handle.remove();
+  };
+}, "setupNativeOAuthListener");
 const signInWithCredentials = /* @__PURE__ */ __name(async (email, password) => {
   const { data, error } = await supabase.auth.signInWithPassword({
     email,
@@ -199,7 +260,9 @@ async function hashSecretSha256(value) {
 __name(hashSecretSha256, "hashSecretSha256");
 export {
   ADMIN_MASTER_KEY_ENV,
+  NATIVE_OAUTH_REDIRECT_URL,
   OperationType,
+  SUPABASE_GOOGLE_CALLBACK_URL,
   SUPABASE_PROJECT_URL,
   changeCurrentPassword,
   handleSupabaseError,
@@ -210,6 +273,7 @@ export {
   logOut,
   provisionEmailPasswordAccount,
   sendResetEmail,
+  setupNativeOAuthListener,
   signInWithCredentials,
   signInWithGoogleOAuth,
   supabase,

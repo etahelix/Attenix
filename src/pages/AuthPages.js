@@ -8,6 +8,8 @@ import { isEligibleAuthUser, useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
 import {
   ADMIN_MASTER_KEY_ENV,
+  NATIVE_OAUTH_REDIRECT_URL,
+  SUPABASE_GOOGLE_CALLBACK_URL,
   changeCurrentPassword,
   hashSecretSha256,
   logOut,
@@ -61,6 +63,7 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [iframeOAuthUrl, setIframeOAuthUrl] = useState("");
+  const [studentPasswordMode, setStudentPasswordMode] = useState(false);
   useEffect(() => {
     if (forcedRole) setSelectedRole(forcedRole);
   }, [forcedRole]);
@@ -97,6 +100,8 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
       if (res?.inIframe && res.url) {
         setIframeOAuthUrl(res.url);
         setBusy(false);
+      } else if (res?.nativeBrowser) {
+        setBusy(false);
       }
     } catch (err) {
       handleAuthError(err, "Unable to start Google Sign-In.");
@@ -121,7 +126,6 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
   }, "verifyDbMasterKeyAfterLogin");
   const handleCredentialSubmit = /* @__PURE__ */ __name(async (e) => {
     e.preventDefault();
-    if (selectedRole === "student") return;
     setErrorMsg("");
     clearAuthError();
     const trimmed = identifier.trim();
@@ -130,7 +134,9 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
       return;
     }
     let resolvedEmail = trimmed;
-    if (selectedRole === "admin") {
+    if (selectedRole === "student") {
+      resolvedEmail = trimmed.includes("@") ? trimmed.toLowerCase() : `${trimmed.toLowerCase()}@srec.ac.in`;
+    } else if (selectedRole === "admin") {
       resolvedEmail = !trimmed.includes("@") && trimmed.toLowerCase() === "admin" ? INSTITUTION_ADMIN_EMAIL : trimmed.toLowerCase();
       if (!verifyEnvMasterKey(masterKey)) {
         setErrorMsg("Invalid Administrator Master Key.");
@@ -279,6 +285,17 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
         /* @__PURE__ */ jsx("p", { className: "mt-1 text-xs text-slate-500 dark:text-slate-400", children: meta.subtitle }),
         errorMsg && /* @__PURE__ */ jsxs("div", { className: "mt-4 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 p-3 text-xs text-red-700 dark:text-red-300 space-y-1.5", children: [
           /* @__PURE__ */ jsx("p", { children: errorMsg }),
+          (errorMsg.toLowerCase().includes("redirect") || errorMsg.toLowerCase().includes("oauth") || errorMsg.toLowerCase().includes("invalid")) && /* @__PURE__ */ jsxs("div", { className: "mt-2 rounded border border-red-200/80 dark:border-red-900 bg-white/80 dark:bg-slate-900/70 p-2 text-[11px] text-slate-700 dark:text-slate-300 space-y-1", children: [
+            /* @__PURE__ */ jsx("p", { className: "font-semibold", children: "Google OAuth Redirect URI Setup:" }),
+            /* @__PURE__ */ jsxs("p", { children: [
+              "Add this Authorized Redirect URI in Google Cloud Console: ",
+              /* @__PURE__ */ jsx("code", { className: "font-mono break-all select-all text-[#0F294A] dark:text-blue-300", children: SUPABASE_GOOGLE_CALLBACK_URL })
+            ] }),
+            /* @__PURE__ */ jsxs("p", { children: [
+              "Add to Supabase Auth Redirect URLs: ",
+              /* @__PURE__ */ jsx("code", { className: "font-mono break-all select-all text-[#0F294A] dark:text-blue-300", children: NATIVE_OAUTH_REDIRECT_URL })
+            ] })
+          ] }),
           errorMsg.includes("Supabase Dashboard") && /* @__PURE__ */ jsx(
             "a",
             {
@@ -351,6 +368,52 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
             " ",
             /* @__PURE__ */ jsx("span", { className: "font-mono font-semibold", children: "@srec.ac.in" }),
             " email address. Personal Gmail accounts are rejected automatically."
+          ] }),
+          /* @__PURE__ */ jsx(
+            "button",
+            {
+              type: "button",
+              onClick: () => setStudentPasswordMode((v) => !v),
+              className: "w-full text-center text-[11px] font-medium text-[#0F294A] dark:text-blue-400 hover:underline",
+              children: studentPasswordMode ? "Hide Roll Number / Email Password Sign In" : "Or Sign In with Roll Number / @srec.ac.in Password"
+            }
+          ),
+          studentPasswordMode && /* @__PURE__ */ jsxs("form", { onSubmit: handleCredentialSubmit, className: "space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800", children: [
+            /* @__PURE__ */ jsxs("div", { children: [
+              /* @__PURE__ */ jsx("label", { className: "block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1", children: "Roll Number or @srec.ac.in Email" }),
+              /* @__PURE__ */ jsx(
+                "input",
+                {
+                  type: "text",
+                  value: identifier,
+                  onChange: (e) => setIdentifier(e.target.value),
+                  placeholder: "71812503001 or 71812503001@srec.ac.in",
+                  className: "w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F294A]"
+                }
+              )
+            ] }),
+            /* @__PURE__ */ jsxs("div", { children: [
+              /* @__PURE__ */ jsx("label", { className: "block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1", children: "Password" }),
+              /* @__PURE__ */ jsx(
+                "input",
+                {
+                  type: showPassword ? "text" : "password",
+                  value: password,
+                  onChange: (e) => setPassword(e.target.value),
+                  placeholder: "Enter your portal password",
+                  className: "w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F294A]"
+                }
+              )
+            ] }),
+            /* @__PURE__ */ jsx(
+              "button",
+              {
+                type: "submit",
+                disabled: busy,
+                className: "w-full rounded-lg bg-[#0F294A] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#173B69] disabled:opacity-60 transition-colors",
+                children: busy ? "Signing In..." : "Sign In as Student"
+              }
+            )
           ] })
         ] }),
         (selectedRole === "teacher" || selectedRole === "admin") && /* @__PURE__ */ jsxs("form", { onSubmit: handleCredentialSubmit, className: "mt-5 space-y-4", children: [
