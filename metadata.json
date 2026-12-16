@@ -1,0 +1,6 @@
+{
+  "name": "SmartAttend",
+  "description": "Every Student. Every Period. Every Day. Complete institutional attendance management system with timetable-based period tracking, independent teacher marking, student analytics, and real-time synchronization.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

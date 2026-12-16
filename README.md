@@ -1,11 +1,23 @@
-<div align="center">
+# SmartAttend
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+**Every Student. Every Period. Every Day.**
 
-  <h1>Built with AI Studio</h2>
+SmartAttend is a full-featured educational institution attendance management system supporting Administrator, Subject Teacher, and Student portals with automatic timetable-driven period sessions, independent subject-teacher attendance marking, real-time consolidation, bulk student import (Excel, CSV, Word `.docx`, PDF, Copy-Paste), eligibility calculators, workflows (Leave, On-Duty, Corrections), PDF/Excel/CSV reporting, and Progressive Web App (PWA) installability.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## Quick Start
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+```bash
+npm install
+npm run dev
+```
 
-</div>
+## Verification Commands
+
+```bash
+npm run lint
+npm run build
+npx vitest run
+npx eslint firestore.rules
+```
+
+See `docs/DEPLOYMENT.md` for Docker, Linux VPS, and cPanel deployment instructions.

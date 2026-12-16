@@ -1,0 +1,49 @@
+openapi: 3.0.3
+info:
+  title: SmartAttend Institutional Attendance API Contract
+  version: 1.0.0
+  description: >
+    Firestore-backed data model and client transaction workflows for SmartAttend
+    (Every Student. Every Period. Every Day.).
+paths:
+  /attendance_sessions/{sessionId}:
+    get:
+      summary: Read or subscribe to a timetable-generated period session
+      parameters:
+        - in: path
+          name: sessionId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Session object with submissionStatus and aggregated counts
+  /attendance_sessions/{sessionId}/submit:
+    post:
+      summary: Atomic Firestore transaction submitting period attendance records and locking session counts
+      responses:
+        '200':
+          description: Transaction committed across attendance_sessions, attendance_records, and audit_logs
+  /attendance_corrections/{correctionId}:
+    post:
+      summary: Student submits an attendance correction request
+      responses:
+        '201':
+          description: Correction queued for teacher or admin approval
+  /leave_requests/{leaveId}:
+    post:
+      summary: Student submits a leave request
+      responses:
+        '201':
+          description: Leave request created in pending state
+  /on_duty_requests/{odId}:
+    post:
+      summary: Student submits an On-Duty request
+      responses:
+        '201':
+          description: On-Duty request created in pending state
+components:
+  schemas:
+    AttendanceStatus:
+      type: string
+      enum: [P, A, L, OD, LV, NM]
