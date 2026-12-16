@@ -101,7 +101,8 @@ export const PortalLayout: React.FC<{ children: React.ReactNode }> = ({ children
   const navigate = useNavigate();
   const {
     profile,
-    isRealAdmin,
+    canAdminPreview,
+    isDemoMode,
     effectiveRole,
     previewOverride,
     setPreviewOverride,
@@ -320,7 +321,7 @@ export const PortalLayout: React.FC<{ children: React.ReactNode }> = ({ children
               />
             </form>
 
-            {isRealAdmin && (
+            {canAdminPreview && (
               <div className="hidden xl:flex items-center gap-1.5">
                 <select
                   aria-label="Admin Role Preview"
@@ -482,6 +483,21 @@ export const PortalLayout: React.FC<{ children: React.ReactNode }> = ({ children
             </div>
           </div>
         </header>
+
+        {isDemoMode && (
+          <div className="bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800 px-4 lg:px-6 py-2 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2 no-print">
+            <span>
+              <strong>Demo Mode Active:</strong> Signed in as {profile?.displayName}. Changes stay in this browser session.
+            </span>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="font-semibold underline hover:opacity-80"
+            >
+              Exit Demo &amp; Sign In
+            </button>
+          </div>
+        )}
 
         {/* Page Content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto">

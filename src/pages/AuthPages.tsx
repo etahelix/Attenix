@@ -4,11 +4,24 @@ import { Eye, EyeOff, GraduationCap, Shield, Users } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { changeCurrentPassword, completePasswordReset, sendResetEmail } from '../lib/firebase';
+import { DEMO_USERS } from '../data/demoData';
 import type { UserRole } from '../types/domain';
+
+const INSTITUTION_ADMIN_EMAIL = 'suryanarayananks2007@gmail.com';
+const FIREBASE_AUTH_SETTINGS_URL =
+  'https://console.firebase.google.com/project/gen-lang-client-0503241119/authentication/settings';
 
 export const LoginPortalPage: React.FC<{ forcedRole?: UserRole }> = ({ forcedRole }) => {
   const navigate = useNavigate();
-  const { firebaseUser, effectiveRole, loginWithGoogle, loginWithEmail } = useAuth();
+  const {
+    firebaseUser,
+    isDemoMode,
+    effectiveRole,
+    loginWithGoogle,
+    loginWithGoogleRedirect,
+    loginWithEmail,
+    loginAsDemoUser,
+  } = useAuth();
   const { showToast } = useToast();
 
   const [selectedRole, setSelectedRole] = useState<UserRole>(forcedRole || 'teacher');
@@ -17,28 +30,67 @@ export const LoginPortalPage: React.FC<{ forcedRole?: UserRole }> = ({ forcedRol
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [unauthorizedHost, setUnauthorizedHost] = useState('');
 
   useEffect(() => {
     if (forcedRole) setSelectedRole(forcedRole);
   }, [forcedRole]);
 
   useEffect(() => {
-    if (firebaseUser && effectiveRole) {
+    if ((firebaseUser?.emailVerified || isDemoMode) && effectiveRole) {
       navigate(`/${effectiveRole}/dashboard`, { replace: true });
     }
-  }, [firebaseUser, effectiveRole, navigate]);
+  }, [firebaseUser, isDemoMode, effectiveRole, navigate]);
+
+  const handleAuthError = (err: unknown, fallbackMsg: string) => {
+    const code = (err as { code?: string })?.code || '';
+    const msg = err instanceof Error ? err.message : fallbackMsg;
+    if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+      setUnauthorizedHost(host);
+      setErrorMsg(
+        `Domain "${host}" is not yet authorized for Firebase Google Sign-In. Add "${host}" under Firebase Console → Authentication → Settings → Authorized domains.`
+      );
+      return;
+    }
+    setUnauthorizedHost('');
+    if (code === 'auth/popup-closed-by-user') {
+      setErrorMsg('Sign-in popup was closed before completing. Click below to retry or use Redirect Sign-In.');
+    } else if (code === 'auth/operation-not-allowed' || msg.includes('operation-not-allowed')) {
+      setErrorMsg(
+        'Email/password sign-in is disabled in Firebase Console. Enable Authentication → Sign-in method → Email/Password, or use Google Sign-In.'
+      );
+    } else if (code === 'auth/invalid-credential' || code === 'auth/user-not-found' || code === 'auth/wrong-password') {
+      setErrorMsg(
+        'Invalid email/username or password. Administrators can sign in with Google once and set the common administrator password under Admin Profile or /change-password.'
+      );
+    } else {
+      setErrorMsg(msg);
+    }
+  };
 
   const handleGoogleSignIn = async () => {
     setErrorMsg('');
+    setUnauthorizedHost('');
     setBusy(true);
     try {
       await loginWithGoogle();
       showToast('Signed in successfully', 'success');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to sign in with Google.';
-      setErrorMsg(msg);
-      showToast('Sign-in failed', 'error', msg);
+      handleAuthError(err, 'Unable to sign in with Google.');
     } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleGoogleRedirect = async () => {
+    setErrorMsg('');
+    setUnauthorizedHost('');
+    setBusy(true);
+    try {
+      await loginWithGoogleRedirect();
+    } catch (err) {
+      handleAuthError(err, 'Unable to redirect to Google Sign-In.');
       setBusy(false);
     }
   };
@@ -46,23 +98,22 @@ export const LoginPortalPage: React.FC<{ forcedRole?: UserRole }> = ({ forcedRol
   const handleCredentialSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!identifier.trim() || !password) {
+    setUnauthorizedHost('');
+    const trimmed = identifier.trim();
+    if (!trimmed || !password) {
       setErrorMsg('Please enter your institutional identifier and password.');
       return;
     }
+    const resolvedEmail =
+      selectedRole === 'admin' && !trimmed.includes('@') && trimmed.toLowerCase() === 'admin'
+        ? INSTITUTION_ADMIN_EMAIL
+        : trimmed;
     setBusy(true);
     try {
-      await loginWithEmail(identifier.trim(), password);
+      await loginWithEmail(resolvedEmail, password);
       showToast('Authenticated', 'success');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Credential sign-in failed.';
-      if (msg.includes('operation-not-allowed')) {
-        setErrorMsg(
-          'Email/password login requires enabling the Email/Password sign-in provider in Firebase Console Authentication settings. You can sign in immediately using Google Sign-In below.'
-        );
-      } else {
-        setErrorMsg(msg);
-      }
+      handleAuthError(err, 'Credential sign-in failed.');
     } finally {
       setBusy(false);
     }
@@ -71,8 +122,8 @@ export const LoginPortalPage: React.FC<{ forcedRole?: UserRole }> = ({ forcedRol
   const roleLabels: Record<UserRole, { title: string; idLabel: string; placeholder: string }> = {
     admin: {
       title: 'Administrator Sign In',
-      idLabel: 'Administrator Email or Username',
-      placeholder: 'admin@institution.edu',
+      idLabel: 'Administrator Email or "admin"',
+      placeholder: 'admin or suryanarayananks2007@gmail.com',
     },
     teacher: {
       title: 'Subject Teacher Sign In',
@@ -146,8 +197,18 @@ export const LoginPortalPage: React.FC<{ forcedRole?: UserRole }> = ({ forcedRol
         </p>
 
         {errorMsg && (
-          <div className="mt-4 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 p-3 text-xs text-red-700 dark:text-red-300">
-            {errorMsg}
+          <div className="mt-4 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 p-3 text-xs text-red-700 dark:text-red-300 space-y-2">
+            <p>{errorMsg}</p>
+            {unauthorizedHost && (
+              <a
+                href={FIREBASE_AUTH_SETTINGS_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-block font-semibold underline text-red-800 dark:text-red-200"
+              >
+                Open Firebase Authorized Domains Settings →
+              </a>
+            )}
           </div>
         )}
 
@@ -158,6 +219,15 @@ export const LoginPortalPage: React.FC<{ forcedRole?: UserRole }> = ({ forcedRol
           className="mt-5 w-full flex items-center justify-center gap-2.5 rounded-lg bg-[#0F294A] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#173B69] disabled:opacity-60 transition-colors"
         >
           <span>Continue with Institutional Google Account</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={busy}
+          onClick={handleGoogleRedirect}
+          className="mt-2 w-full text-center text-[11px] font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 underline"
+        >
+          Use full-page Google redirect instead (mobile / popup blocked)
         </button>
 
         <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
@@ -221,8 +291,40 @@ export const LoginPortalPage: React.FC<{ forcedRole?: UserRole }> = ({ forcedRol
           </button>
         </form>
 
-        <p className="mt-5 text-[11px] text-slate-500 text-center">
-          Public registration is disabled. Accounts are issued exclusively by institutional administrators.
+        <div className="mt-6 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 p-4 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+              Instant Demo Users ({selectedRole.toUpperCase()})
+            </p>
+            <div className="flex gap-2 text-[11px]">
+              <Link to="/login/student" className="text-[#0F294A] dark:text-blue-400 hover:underline">Student</Link>
+              <Link to="/login/teacher" className="text-[#0F294A] dark:text-blue-400 hover:underline">Teacher</Link>
+              <Link to="/login/admin" className="text-[#0F294A] dark:text-blue-400 hover:underline">Admin</Link>
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            {DEMO_USERS.filter((u) => u.role === selectedRole).map((du) => (
+              <button
+                key={du.uid}
+                type="button"
+                onClick={() => {
+                  loginAsDemoUser(du.uid);
+                  showToast('Demo session started', 'info', du.displayName);
+                  navigate(`/${du.role}/dashboard`, { replace: true });
+                }}
+                className="w-full text-left rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 hover:border-[#0F294A] dark:hover:border-blue-500 transition-colors"
+              >
+                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  {du.displayName}
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">{du.subtitle}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <p className="mt-4 text-[11px] text-slate-500 text-center">
+          Demo accounts run locally for preview. Production accounts use verified Google or Email sign-in.
         </p>
       </div>
     </div>

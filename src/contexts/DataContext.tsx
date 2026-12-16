@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   collection,
   deleteDoc,
@@ -17,6 +17,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { getISTDateParts } from '../lib/attendanceMath';
+import { createDemoDataset } from '../data/demoData';
 import { useAuth } from './AuthContext';
 import type {
   AcademicClass,
@@ -132,8 +133,9 @@ interface DataContextValue {
 const DataContext = createContext<DataContextValue | null>(null);
 
 export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { firebaseUser, profile, authReady, isRealAdmin } = useAuth();
+  const { firebaseUser, profile, authReady, isRealAdmin, isDemoMode } = useAuth();
   const [loading, setLoading] = useState(true);
+  const demoSeededRef = useRef(false);
 
   const [settings, setSettings] = useState<InstitutionSettings>(DEFAULT_SETTINGS);
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -166,14 +168,61 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [roles, setRoles] = useState<RoleDefinition[]>([]);
   const [backups, setBackups] = useState<BackupSnapshot[]>([]);
 
-  const uid = firebaseUser?.uid || '';
+  const uid = firebaseUser?.uid || (isDemoMode ? profile?.uid || '' : '');
+  const actorEmail = firebaseUser?.email || profile?.email || '';
+  const actorName = profile?.displayName || actorEmail || 'User';
   const role = isRealAdmin ? 'admin' : profile?.role;
   const teacherId = profile?.teacherId || '';
   const studentId = profile?.studentId || '';
   const sectionId = profile?.sectionId || '';
   const assignedSectionsKey = (profile?.assignedSectionIds || []).join(',');
 
+  const applyDemoDatasetToState = () => {
+    const demo = createDemoDataset();
+    setSettings(demo.settings);
+    setDepartments(demo.departments);
+    setAcademicYears(demo.academicYears);
+    setSemesters(demo.semesters);
+    setClasses(demo.classes);
+    setSections(demo.sections);
+    setSubjects(demo.subjects);
+    setTeachers(demo.teachers);
+    setTeacherDirectory(demo.teacherDirectory);
+    setStudents(demo.students);
+    setPeriods(demo.periods);
+    setTimetables(demo.timetables);
+    setAssignments(demo.assignments);
+    setHolidays(demo.holidays);
+    setSessions(demo.sessions);
+    setRecords(demo.records);
+    setDrafts([]);
+    setCorrections(demo.corrections);
+    setLeaveRequests(demo.leaveRequests);
+    setOnDutyRequests(demo.onDutyRequests);
+    setNotifications(demo.notifications);
+    setAnnouncements(demo.announcements);
+    setReportExports([]);
+    setImportHistory([]);
+    setAuditLogs(demo.auditLogs);
+    setUsers(demo.users);
+    setRoles([]);
+    setBackups([]);
+    setOverrides([]);
+    setSubstitutions([]);
+  };
+
   useEffect(() => {
+    if (isDemoMode && profile) {
+      if (!demoSeededRef.current) {
+        applyDemoDatasetToState();
+        demoSeededRef.current = true;
+      }
+      setLoading(false);
+      return;
+    }
+
+    demoSeededRef.current = false;
+
     if (!authReady || !firebaseUser || !firebaseUser.emailVerified || !profile) {
       setLoading(false);
       return;
@@ -403,14 +452,51 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => {
       unsubs.forEach((u) => u());
     };
-  }, [authReady, firebaseUser, profile, isRealAdmin, uid, role, teacherId, studentId, sectionId, assignedSectionsKey]);
+  }, [authReady, firebaseUser, profile, isRealAdmin, isDemoMode, uid, role, teacherId, studentId, sectionId, assignedSectionsKey]);
 
   const makeId = (prefix: string) =>
     `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`.replace(/[^a-zA-Z0-9_-]/g, '_');
 
+  const upsertListById = <T extends { id: string }>(
+    setter: React.Dispatch<React.SetStateAction<T[]>>,
+    item: NoInfer<T>
+  ) => {
+    setter((prev) => {
+      const idx = prev.findIndex((p) => p.id === item.id);
+      if (idx === -1) return [...prev, item];
+      const next = [...prev];
+      next[idx] = { ...next[idx], ...item };
+      return next;
+    });
+  };
+
+  const removeListById = <T extends { id: string }>(
+    setter: React.Dispatch<React.SetStateAction<T[]>>,
+    id: string
+  ) => {
+    setter((prev) => prev.filter((p) => p.id !== id));
+  };
+
   const logAudit = async (action: string, entityType: string, entityId = '', details = '') => {
-    if (!firebaseUser) return;
     const id = makeId('log');
+    if (isDemoMode) {
+      setAuditLogs((prev) => [
+        {
+          id,
+          actorUid: uid || 'demo_user',
+          actorEmail,
+          actorRole: profile?.role || 'user',
+          action: action.slice(0, 120),
+          entityType: entityType.slice(0, 64),
+          entityId: entityId.slice(0, 128),
+          details: details.slice(0, 500),
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+      return;
+    }
+    if (!firebaseUser) return;
     try {
       await setDoc(doc(db, 'audit_logs', id), {
         id,
@@ -429,6 +515,16 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const saveSettings = async (next: Partial<InstitutionSettings>) => {
+    if (isDemoMode) {
+      const mergedDemo: InstitutionSettings = {
+        ...settings,
+        ...next,
+        updatedAt: new Date().toISOString(),
+      };
+      setSettings(mergedDemo);
+      await logAudit('update_institution_settings', 'institution_settings', 'default', mergedDemo.institutionName);
+      return;
+    }
     const merged: InstitutionSettings = {
       ...settings,
       ...next,
@@ -443,6 +539,78 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const upsertDoc = async <T extends { id: string }>(col: string, data: T) => {
+    if (isDemoMode) {
+      switch (col) {
+        case 'departments':
+          upsertListById(setDepartments, data as unknown as Department);
+          break;
+        case 'academic_years':
+          upsertListById(setAcademicYears, data as unknown as AcademicYear);
+          break;
+        case 'semesters':
+          upsertListById(setSemesters, data as unknown as Semester);
+          break;
+        case 'classes':
+          upsertListById(setClasses, data as unknown as AcademicClass);
+          break;
+        case 'sections':
+          upsertListById(setSections, data as unknown as Section);
+          break;
+        case 'subjects':
+          upsertListById(setSubjects, data as unknown as Subject);
+          break;
+        case 'periods':
+          upsertListById(setPeriods, data as unknown as PeriodSlot);
+          break;
+        case 'timetables':
+          upsertListById(setTimetables, data as unknown as TimetableSlot);
+          break;
+        case 'timetable_overrides':
+          upsertListById(setOverrides, data as unknown as TimetableOverride);
+          break;
+        case 'substitute_assignments':
+          upsertListById(setSubstitutions, data as unknown as SubstituteAssignment);
+          break;
+        case 'holidays':
+          upsertListById(setHolidays, data as unknown as Holiday);
+          break;
+        case 'roles':
+          upsertListById(setRoles, data as unknown as RoleDefinition);
+          break;
+        case 'teacher_assignments':
+          upsertListById(setAssignments, data as unknown as TeacherAssignment);
+          break;
+        case 'announcements':
+          upsertListById(setAnnouncements, data as unknown as Announcement);
+          break;
+        case 'notifications':
+          upsertListById(setNotifications, data as unknown as NotificationItem);
+          break;
+        case 'students':
+          upsertListById(setStudents, data as unknown as Student);
+          break;
+        case 'teachers':
+          upsertListById(setTeachers, data as unknown as Teacher);
+          break;
+        case 'users': {
+          const uItem = data as unknown as UserProfile & { id?: string };
+          const targetUid: string = uItem.uid || data.id;
+          setUsers((prev) => {
+            const idx = prev.findIndex((u) => u.uid === targetUid);
+            if (idx === -1) return [...prev, { ...uItem, uid: targetUid }];
+            const next = [...prev];
+            next[idx] = { ...next[idx], ...uItem, uid: targetUid };
+            return next;
+          });
+          break;
+        }
+        default:
+          break;
+      }
+      await logAudit(`upsert_${col}`, col, data.id);
+      return;
+    }
+
     try {
       await setDoc(doc(db, col, data.id), { ...data }, { merge: true });
       await logAudit(`upsert_${col}`, col, data.id);
@@ -452,6 +620,70 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const removeDoc = async (col: string, id: string) => {
+    if (isDemoMode) {
+      switch (col) {
+        case 'departments':
+          removeListById(setDepartments, id);
+          break;
+        case 'academic_years':
+          removeListById(setAcademicYears, id);
+          break;
+        case 'semesters':
+          removeListById(setSemesters, id);
+          break;
+        case 'classes':
+          removeListById(setClasses, id);
+          break;
+        case 'sections':
+          removeListById(setSections, id);
+          break;
+        case 'subjects':
+          removeListById(setSubjects, id);
+          break;
+        case 'periods':
+          removeListById(setPeriods, id);
+          break;
+        case 'timetables':
+          removeListById(setTimetables, id);
+          break;
+        case 'timetable_overrides':
+          removeListById(setOverrides, id);
+          break;
+        case 'substitute_assignments':
+          removeListById(setSubstitutions, id);
+          break;
+        case 'holidays':
+          removeListById(setHolidays, id);
+          break;
+        case 'roles':
+          removeListById(setRoles, id);
+          break;
+        case 'teacher_assignments':
+          removeListById(setAssignments, id);
+          break;
+        case 'announcements':
+          removeListById(setAnnouncements, id);
+          break;
+        case 'notifications':
+          removeListById(setNotifications, id);
+          break;
+        case 'students':
+          removeListById(setStudents, id);
+          break;
+        case 'teachers':
+          removeListById(setTeachers, id);
+          removeListById(setTeacherDirectory, id);
+          break;
+        case 'users':
+          setUsers((prev) => prev.filter((u) => u.uid !== id));
+          break;
+        default:
+          break;
+      }
+      await logAudit(`delete_${col}`, col, id);
+      return;
+    }
+
     try {
       await deleteDoc(doc(db, col, id));
       await logAudit(`delete_${col}`, col, id);
@@ -461,6 +693,11 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const saveStudent = async (student: Student) => {
+    if (isDemoMode) {
+      upsertListById(setStudents, { ...student, updatedAt: new Date().toISOString() });
+      await logAudit('save_student', 'students', student.id, `${student.registerNumber} ${student.name}`);
+      return;
+    }
     try {
       await setDoc(doc(db, 'students', student.id), {
         ...student,
@@ -473,6 +710,46 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const bulkImportStudents: DataContextValue['bulkImportStudents'] = async (rows, meta) => {
+    if (isDemoMode) {
+      const nowIso = new Date().toISOString();
+      const importedStudents: Student[] = rows.map((s) => {
+        const cleanReg = s.registerNumber.replace(/[^a-zA-Z0-9_-]/g, '_');
+        return {
+          ...s,
+          id: `stu_${cleanReg}`,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+      });
+      setStudents((prev) => {
+        const map = new Map(prev.map((st) => [st.id, st]));
+        importedStudents.forEach((st) => map.set(st.id, st));
+        return Array.from(map.values());
+      });
+      const histId = makeId('imp');
+      setImportHistory((prev) => [
+        {
+          id: histId,
+          fileName: meta.fileName,
+          sourceType: meta.sourceType,
+          totalRows: meta.totalRows,
+          importedCount: importedStudents.length,
+          skippedCount: meta.skippedCount,
+          targetSectionId: meta.targetSectionId || '',
+          importedByUid: uid || 'demo_admin',
+          createdAt: nowIso,
+        },
+        ...prev,
+      ]);
+      await logAudit(
+        'bulk_import_students',
+        'students',
+        histId,
+        `Imported ${importedStudents.length} students from ${meta.fileName}`
+      );
+      return importedStudents.length;
+    }
+
     if (!firebaseUser) throw new Error('Must be signed in');
     let imported = 0;
     const chunkSize = 400;
@@ -510,6 +787,19 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const saveTeacher = async (teacher: Teacher) => {
+    if (isDemoMode) {
+      upsertListById(setTeachers, { ...teacher, updatedAt: new Date().toISOString() });
+      upsertListById(setTeacherDirectory, {
+        id: teacher.id,
+        employeeId: teacher.employeeId,
+        name: teacher.name,
+        departmentId: teacher.departmentId,
+        designation: teacher.designation || 'Faculty',
+        isActive: teacher.isActive,
+      });
+      await logAudit('save_teacher', 'teachers', teacher.id, `${teacher.employeeId} ${teacher.name}`);
+      return;
+    }
     try {
       const batch = writeBatch(db);
       batch.set(doc(db, 'teachers', teacher.id), {
@@ -550,8 +840,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         t.slotType !== 'free'
     );
 
-    const batch = writeBatch(db);
-    let created = 0;
+    const newSessions: AttendanceSession[] = [];
 
     for (const slot of activeSlots) {
       const sessId = `${dateStr}_${slot.sectionId}_p${slot.periodNumber}`.replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -569,7 +858,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       );
       const sectionStudents = students.filter((st) => st.sectionId === slot.sectionId && st.isActive);
 
-      const newSession: AttendanceSession = {
+      newSessions.push({
         id: sessId,
         date: dateStr,
         periodNumber: slot.periodNumber,
@@ -589,25 +878,59 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lateCount: 0,
         onDutyCount: 0,
         leaveCount: 0,
-      };
-      batch.set(doc(db, 'attendance_sessions', sessId), {
-        ...newSession,
+      });
+    }
+
+    if (newSessions.length === 0) return 0;
+
+    if (isDemoMode) {
+      const nowIso = new Date().toISOString();
+      setSessions((prev) => [
+        ...prev,
+        ...newSessions.map((s) => ({ ...s, createdAt: nowIso, updatedAt: nowIso })),
+      ]);
+      await logAudit('generate_daily_sessions', 'attendance_sessions', dateStr, `Generated ${newSessions.length} sessions`);
+      return newSessions.length;
+    }
+
+    const batch = writeBatch(db);
+    newSessions.forEach((s) => {
+      batch.set(doc(db, 'attendance_sessions', s.id), {
+        ...s,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-      created += 1;
-    }
+    });
 
-    if (created > 0) {
-      await batch.commit();
-      await logAudit('generate_daily_sessions', 'attendance_sessions', dateStr, `Generated ${created} sessions`);
-    }
-    return created;
+    await batch.commit();
+    await logAudit('generate_daily_sessions', 'attendance_sessions', dateStr, `Generated ${newSessions.length} sessions`);
+    return newSessions.length;
   };
 
   const saveAttendanceDraft = async (session: AttendanceSession, entries: DraftEntry[]) => {
-    if (!firebaseUser) return;
     const draftId = session.id;
+    if (isDemoMode) {
+      const nowIso = new Date().toISOString();
+      upsertListById(setDrafts, {
+        id: draftId,
+        sessionId: session.id,
+        teacherId: session.teacherId,
+        sectionId: session.sectionId,
+        date: session.date,
+        periodNumber: session.periodNumber,
+        entries,
+        savedByUid: uid || 'demo_teacher',
+        updatedAt: nowIso,
+      });
+      if (session.submissionStatus === 'pending') {
+        setSessions((prev) =>
+          prev.map((s) => (s.id === session.id ? { ...s, submissionStatus: 'draft', updatedAt: nowIso } : s))
+        );
+      }
+      return;
+    }
+
+    if (!firebaseUser) return;
     try {
       await setDoc(doc(db, 'attendance_drafts', draftId), {
         id: draftId,
@@ -632,8 +955,85 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const submitAttendanceTransaction = async (session: AttendanceSession, entries: DraftEntry[]) => {
-    if (!firebaseUser) throw new Error('Must be signed in');
     const studentById = new Map(students.map((s) => [s.id, s]));
+
+    if (isDemoMode) {
+      const nowIso = new Date().toISOString();
+      const actor = uid || 'demo_teacher';
+      let presentCount = 0;
+      let absentCount = 0;
+      let lateCount = 0;
+      let onDutyCount = 0;
+      let leaveCount = 0;
+
+      const existingMap = new Map(records.map((r) => [r.id, r]));
+      const updatedRecords: AttendanceRecord[] = entries.map((entry) => {
+        if (entry.status === 'P') presentCount += 1;
+        else if (entry.status === 'A') absentCount += 1;
+        else if (entry.status === 'L') lateCount += 1;
+        else if (entry.status === 'OD') onDutyCount += 1;
+        else if (entry.status === 'LV') leaveCount += 1;
+
+        const stu = studentById.get(entry.studentId);
+        const recId = `${session.id}_${entry.studentId}`;
+        const prevRec = existingMap.get(recId);
+        return {
+          id: recId,
+          sessionId: session.id,
+          date: session.date,
+          periodNumber: session.periodNumber,
+          subjectId: session.subjectId,
+          subjectCode: session.subjectCode || '',
+          subjectName: session.subjectName || '',
+          teacherId: session.teacherId,
+          classId: session.classId,
+          sectionId: session.sectionId,
+          departmentId: session.departmentId || '',
+          studentId: entry.studentId,
+          registerNumber: stu?.registerNumber || '',
+          studentName: stu?.name || '',
+          status: entry.status,
+          remarks: entry.remarks || '',
+          originalStatus: prevRec?.originalStatus || prevRec?.status || entry.status,
+          recordedByUid: prevRec?.recordedByUid || actor,
+          modifiedByUid: actor,
+          createdAt: prevRec?.createdAt || nowIso,
+          updatedAt: nowIso,
+        };
+      });
+
+      setRecords((prev) => {
+        const nextMap = new Map(prev.map((r) => [r.id, r]));
+        updatedRecords.forEach((r) => nextMap.set(r.id, r));
+        return Array.from(nextMap.values());
+      });
+
+      upsertListById(setSessions, {
+        ...session,
+        submissionStatus: 'submitted',
+        presentCount,
+        absentCount,
+        lateCount,
+        onDutyCount,
+        leaveCount,
+        totalStudents: entries.length,
+        submittedAt: nowIso,
+        submittedByUid: actor,
+        updatedAt: nowIso,
+      });
+
+      removeListById(setDrafts, session.id);
+
+      await logAudit(
+        'submit_attendance',
+        'attendance_sessions',
+        session.id,
+        `${session.subjectName} Period ${session.periodNumber} (${entries.length} students)`
+      );
+      return;
+    }
+
+    if (!firebaseUser) throw new Error('Must be signed in');
 
     try {
       await runTransaction(db, async (tx) => {
@@ -762,6 +1162,22 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const submitCorrection: DataContextValue['submitCorrection'] = async (payload) => {
     const id = makeId('cor');
+    if (isDemoMode) {
+      const nowIso = new Date().toISOString();
+      setCorrections((prev) => [
+        {
+          ...payload,
+          id,
+          status: 'pending',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        },
+        ...prev,
+      ]);
+      await logAudit('request_correction', 'attendance_corrections', id, `${payload.date} P${payload.periodNumber}`);
+      return;
+    }
+
     try {
       await setDoc(doc(db, 'attendance_corrections', id), {
         ...payload,
@@ -781,6 +1197,53 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     decision,
     reviewReason
   ) => {
+    if (isDemoMode) {
+      const nowIso = new Date().toISOString();
+      const actor = uid || 'demo_reviewer';
+      setCorrections((prev) =>
+        prev.map((c) =>
+          c.id === correction.id
+            ? { ...c, status: decision, reviewReason, reviewedByUid: actor, updatedAt: nowIso }
+            : c
+        )
+      );
+      if (decision === 'approved' && correction.recordId) {
+        setRecords((prev) =>
+          prev.map((r) =>
+            r.id === correction.recordId
+              ? {
+                  ...r,
+                  status: correction.requestedStatus,
+                  originalStatus: r.originalStatus || r.status,
+                  modifiedByUid: actor,
+                  remarks: `Correction approved: ${reviewReason}`.slice(0, 300),
+                  updatedAt: nowIso,
+                }
+              : r
+          )
+        );
+      }
+      if (correction.studentUid) {
+        const notifId = makeId('notif');
+        setNotifications((prev) => [
+          {
+            id: notifId,
+            recipientUid: correction.studentUid,
+            recipientRole: 'student',
+            title: `Correction ${decision}`,
+            message: `Your attendance correction for ${correction.subjectName || 'period'} on ${correction.date} was ${decision}.`,
+            category: 'correction',
+            linkPath: '/student/corrections',
+            isRead: false,
+            createdAt: nowIso,
+          },
+          ...prev,
+        ]);
+      }
+      await logAudit(`correction_${decision}`, 'attendance_corrections', correction.id, reviewReason);
+      return;
+    }
+
     if (!firebaseUser) return;
     try {
       await runTransaction(db, async (tx) => {
@@ -830,6 +1293,22 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const submitLeave: DataContextValue['submitLeave'] = async (payload) => {
     const id = makeId('lv');
+    if (isDemoMode) {
+      const nowIso = new Date().toISOString();
+      setLeaveRequests((prev) => [
+        {
+          ...payload,
+          id,
+          status: 'pending',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        },
+        ...prev,
+      ]);
+      await logAudit('submit_leave', 'leave_requests', id, `${payload.startDate} to ${payload.endDate}`);
+      return;
+    }
+
     try {
       await setDoc(doc(db, 'leave_requests', id), {
         ...payload,
@@ -845,6 +1324,34 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const reviewLeave: DataContextValue['reviewLeave'] = async (leave, decision, reviewNotes) => {
+    if (isDemoMode) {
+      const nowIso = new Date().toISOString();
+      setLeaveRequests((prev) =>
+        prev.map((l) =>
+          l.id === leave.id ? { ...l, status: decision, reviewNotes, reviewedByUid: uid, updatedAt: nowIso } : l
+        )
+      );
+      if (leave.studentUid) {
+        const notifId = makeId('notif');
+        setNotifications((prev) => [
+          {
+            id: notifId,
+            recipientUid: leave.studentUid,
+            recipientRole: 'student',
+            title: `Leave request ${decision}`,
+            message: `Your leave request (${leave.startDate} to ${leave.endDate}) was ${decision}.`,
+            category: 'leave',
+            linkPath: '/student/leave/history',
+            isRead: false,
+            createdAt: nowIso,
+          },
+          ...prev,
+        ]);
+      }
+      await logAudit(`leave_${decision}`, 'leave_requests', leave.id, reviewNotes);
+      return;
+    }
+
     if (!firebaseUser) return;
     try {
       await updateDoc(doc(db, 'leave_requests', leave.id), {
@@ -874,6 +1381,14 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const cancelLeave = async (leaveId: string) => {
+    if (isDemoMode) {
+      const nowIso = new Date().toISOString();
+      setLeaveRequests((prev) =>
+        prev.map((l) => (l.id === leaveId ? { ...l, status: 'cancelled', updatedAt: nowIso } : l))
+      );
+      return;
+    }
+
     try {
       await updateDoc(doc(db, 'leave_requests', leaveId), {
         status: 'cancelled',
@@ -886,6 +1401,22 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const submitOnDuty: DataContextValue['submitOnDuty'] = async (payload) => {
     const id = makeId('od');
+    if (isDemoMode) {
+      const nowIso = new Date().toISOString();
+      setOnDutyRequests((prev) => [
+        {
+          ...payload,
+          id,
+          status: 'pending',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        },
+        ...prev,
+      ]);
+      await logAudit('submit_on_duty', 'on_duty_requests', id, payload.eventTitle);
+      return;
+    }
+
     try {
       await setDoc(doc(db, 'on_duty_requests', id), {
         ...payload,
@@ -901,6 +1432,34 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const reviewOnDuty: DataContextValue['reviewOnDuty'] = async (od, decision, reviewNotes) => {
+    if (isDemoMode) {
+      const nowIso = new Date().toISOString();
+      setOnDutyRequests((prev) =>
+        prev.map((o) =>
+          o.id === od.id ? { ...o, status: decision, reviewNotes, reviewedByUid: uid, updatedAt: nowIso } : o
+        )
+      );
+      if (od.studentUid) {
+        const notifId = makeId('notif');
+        setNotifications((prev) => [
+          {
+            id: notifId,
+            recipientUid: od.studentUid,
+            recipientRole: 'student',
+            title: `On-Duty request ${decision}`,
+            message: `Your on-duty request for ${od.eventTitle} (${od.date}) was ${decision}.`,
+            category: 'on_duty',
+            linkPath: '/student/on-duty/history',
+            isRead: false,
+            createdAt: nowIso,
+          },
+          ...prev,
+        ]);
+      }
+      await logAudit(`on_duty_${decision}`, 'on_duty_requests', od.id, reviewNotes);
+      return;
+    }
+
     if (!firebaseUser) return;
     try {
       await updateDoc(doc(db, 'on_duty_requests', od.id), {
@@ -930,6 +1489,14 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const cancelOnDuty = async (odId: string) => {
+    if (isDemoMode) {
+      const nowIso = new Date().toISOString();
+      setOnDutyRequests((prev) =>
+        prev.map((o) => (o.id === odId ? { ...o, status: 'cancelled', updatedAt: nowIso } : o))
+      );
+      return;
+    }
+
     try {
       await updateDoc(doc(db, 'on_duty_requests', odId), {
         status: 'cancelled',
@@ -941,6 +1508,11 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const markNotificationRead = async (id: string) => {
+    if (isDemoMode) {
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
+      return;
+    }
+
     try {
       await updateDoc(doc(db, 'notifications', id), { isRead: true });
     } catch (error) {
@@ -949,8 +1521,24 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const publishAnnouncement: DataContextValue['publishAnnouncement'] = async (payload) => {
-    if (!firebaseUser) return;
     const id = makeId('ann');
+    if (isDemoMode) {
+      const nowIso = new Date().toISOString();
+      setAnnouncements((prev) => [
+        {
+          id,
+          ...payload,
+          publishedByUid: uid || 'demo_admin',
+          publishedByName: actorName || 'Administrator',
+          createdAt: nowIso,
+        },
+        ...prev,
+      ]);
+      await logAudit('publish_announcement', 'announcements', id, payload.title);
+      return;
+    }
+
+    if (!firebaseUser) return;
     try {
       await setDoc(doc(db, 'announcements', id), {
         id,
@@ -966,8 +1554,22 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const recordReportExport: DataContextValue['recordReportExport'] = async (payload) => {
-    if (!firebaseUser) return;
     const id = makeId('exp');
+    if (isDemoMode) {
+      setReportExports((prev) => [
+        {
+          id,
+          ...payload,
+          generatedByUid: uid || 'demo_user',
+          generatedByName: actorName,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+      return;
+    }
+
+    if (!firebaseUser) return;
     try {
       await setDoc(doc(db, 'report_exports', id), {
         id,
@@ -982,9 +1584,24 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const createBackupSnapshot = async (label: string) => {
-    if (!firebaseUser) return;
     const id = makeId('bak');
     const summary = `Students: ${students.length}, Teachers: ${teachers.length}, Sessions: ${sessions.length}, Records: ${records.length}`;
+    if (isDemoMode) {
+      setBackups((prev) => [
+        {
+          id,
+          label,
+          summary,
+          createdByUid: uid || 'demo_admin',
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+      await logAudit('create_backup', 'backups', id, summary);
+      return;
+    }
+
+    if (!firebaseUser) return;
     try {
       await setDoc(doc(db, 'backups', id), {
         id,
@@ -1000,6 +1617,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const loadDemoInstitutionData = async () => {
+    if (isDemoMode) {
+      if (profile?.role !== 'admin') throw new Error('Only administrators can load demonstration data');
+      applyDemoDatasetToState();
+      await logAudit('load_demo_dataset', 'institution_settings', 'default', 'Reset local demonstration dataset');
+      return;
+    }
     if (!firebaseUser || !isRealAdmin) throw new Error('Only administrators can load demonstration data');
     const batch = writeBatch(db);
     const { dateStr, dayOfWeek } = getISTDateParts();

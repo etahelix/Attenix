@@ -93,7 +93,8 @@ The production SPA serves on port `3000` (mapped to container port `8080` with S
    ```bash
    npx vercel --prod
    ```
-3. **Important for Google Sign-In:** Add your deployed `*.vercel.app` (or custom) domain in **Firebase Console → Authentication → Settings → Authorized domains** (`gen-lang-client-0503241119`), otherwise Firebase Auth popup login will reject the new domain.
+3. **Important for Google Sign-In:** Add your deployed domain (e.g., `smart-attend-ruddy.vercel.app`) in **Firebase Console → Authentication → Settings → Authorized domains** (`gen-lang-client-0503241119`), otherwise Google Sign-In throws `auth/unauthorized-domain`.
+4. **Common Administrator Password:** Enable **Email/Password** under **Firebase Console → Authentication → Sign-in method**, then sign in once as Administrator with Google and set the common password in **Admin Profile → Set / Update Common Administrator Password** (`/change-password`). Administrators can then sign in at `/login/admin` with username `admin` and that password.
 
 ---
 

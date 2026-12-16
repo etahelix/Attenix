@@ -3,6 +3,8 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
   confirmPasswordReset,
@@ -87,7 +89,23 @@ export async function testConnection(): Promise<boolean> {
   }
 }
 
-export const signInWithGoogle = () => signInWithPopup(auth, googleAuthProvider);
+export const signInWithGoogle = async () => {
+  try {
+    return await signInWithPopup(auth, googleAuthProvider);
+  } catch (err) {
+    const code = (err as { code?: string })?.code || '';
+    if (
+      code === 'auth/popup-blocked' ||
+      code === 'auth/operation-not-supported-in-this-environment'
+    ) {
+      await signInWithRedirect(auth, googleAuthProvider);
+      return null;
+    }
+    throw err;
+  }
+};
+export const signInWithGoogleRedirect = () => signInWithRedirect(auth, googleAuthProvider);
+export const completeGoogleRedirect = () => getRedirectResult(auth);
 export const signInWithCredentials = (email: string, password: string) =>
   signInWithEmailAndPassword(auth, email, password);
 export const sendResetEmail = (email: string) => sendPasswordResetEmail(auth, email);

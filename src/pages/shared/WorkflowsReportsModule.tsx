@@ -50,11 +50,12 @@ export const LeavePortalPage: React.FC<{ portal: PortalRole; mode?: 'apply' | 'h
   portal,
   mode = portal === 'student' ? 'history' : 'review',
 }) => {
-  const { firebaseUser, effectiveStudentId, effectiveSectionId } = useAuth();
+  const { firebaseUser, profile, effectiveStudentId, effectiveSectionId } = useAuth();
   const { students, sections, leaveRequests, submitLeave, reviewLeave, cancelLeave } = useData();
   const { showToast } = useToast();
   const { dateStr } = getISTDateParts();
 
+  const actorUid = firebaseUser?.uid || profile?.uid || '';
   const student = students.find((s) => s.id === effectiveStudentId) || (portal === 'student' ? students[0] : undefined);
   const [leaveType, setLeaveType] = useState<LeaveRequest['leaveType']>('medical');
   const [startDate, setStartDate] = useState(dateStr);
@@ -65,13 +66,13 @@ export const LeavePortalPage: React.FC<{ portal: PortalRole; mode?: 'apply' | 'h
 
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!firebaseUser || !student) {
+    if (!actorUid || !student) {
       showToast('Student profile required', 'warning', 'Link your account to a student record before applying.');
       return;
     }
     await submitLeave({
       studentId: student.id,
-      studentUid: firebaseUser.uid,
+      studentUid: actorUid,
       studentName: student.name,
       registerNumber: student.registerNumber,
       sectionId: student.sectionId || effectiveSectionId || '',
@@ -254,11 +255,12 @@ export const OnDutyPortalPage: React.FC<{ portal: PortalRole; mode?: 'apply' | '
   portal,
   mode = portal === 'student' ? 'history' : 'review',
 }) => {
-  const { firebaseUser, effectiveStudentId, effectiveSectionId } = useAuth();
+  const { firebaseUser, profile, effectiveStudentId, effectiveSectionId } = useAuth();
   const { students, sections, onDutyRequests, submitOnDuty, reviewOnDuty, cancelOnDuty } = useData();
   const { showToast } = useToast();
   const { dateStr } = getISTDateParts();
 
+  const actorUid = firebaseUser?.uid || profile?.uid || '';
   const student = students.find((s) => s.id === effectiveStudentId) || (portal === 'student' ? students[0] : undefined);
   const [category, setCategory] = useState<OnDutyRequest['category']>('college_event');
   const [eventTitle, setEventTitle] = useState('');
@@ -268,13 +270,13 @@ export const OnDutyPortalPage: React.FC<{ portal: PortalRole; mode?: 'apply' | '
 
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!firebaseUser || !student) {
+    if (!actorUid || !student) {
       showToast('Student profile required', 'warning');
       return;
     }
     await submitOnDuty({
       studentId: student.id,
-      studentUid: firebaseUser.uid,
+      studentUid: actorUid,
       studentName: student.name,
       registerNumber: student.registerNumber,
       sectionId: student.sectionId || effectiveSectionId || '',
@@ -434,10 +436,11 @@ export const CorrectionsPortalPage: React.FC<{ portal: PortalRole; mode?: 'new' 
   portal,
   mode = 'list',
 }) => {
-  const { firebaseUser, effectiveStudentId } = useAuth();
+  const { firebaseUser, profile, effectiveStudentId } = useAuth();
   const { students, records, corrections, submitCorrection, reviewCorrection } = useData();
   const { showToast } = useToast();
 
+  const actorUid = firebaseUser?.uid || profile?.uid || '';
   const student = students.find((s) => s.id === effectiveStudentId) || (portal === 'student' ? students[0] : undefined);
   const myRecords = records.filter((r) => r.studentId === student?.id);
 
@@ -449,13 +452,13 @@ export const CorrectionsPortalPage: React.FC<{ portal: PortalRole; mode?: 'new' 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const rec = myRecords.find((r) => r.id === selectedRecordId);
-    if (!firebaseUser || !student || !rec) {
+    if (!actorUid || !student || !rec) {
       showToast('Select an attendance record first', 'warning');
       return;
     }
     await submitCorrection({
       studentId: student.id,
-      studentUid: firebaseUser.uid,
+      studentUid: actorUid,
       studentName: student.name,
       registerNumber: student.registerNumber,
       sessionId: rec.sessionId,
@@ -1610,7 +1613,7 @@ export const ProfileSettingsHelpPage: React.FC<{
   portal: PortalRole;
   section: 'profile' | 'settings' | 'help';
 }> = ({ portal, section }) => {
-  const { profile, firebaseUser } = useAuth();
+  const { profile, firebaseUser, isDemoMode } = useAuth();
   const { theme, setTheme } = useTheme();
   const { upsertDoc } = useData();
   const { showToast } = useToast();
@@ -1741,6 +1744,21 @@ export const ProfileSettingsHelpPage: React.FC<{
           </button>
         </div>
       </div>
+
+      {portal === 'admin' && !isDemoMode && (
+        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-3">
+          <h3 className="text-sm font-semibold">Common Administrator Password</h3>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            Attach or rotate a shared administrator password for your account ({firebaseUser?.email || profile?.email}) so coordinators can sign in at <span className="font-mono">/login/admin</span> using username <span className="font-mono">admin</span>. Ensure Email/Password sign-in is enabled in Firebase Console Authentication.
+          </p>
+          <Link
+            to="/change-password"
+            className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+          >
+            Set / Update Common Administrator Password
+          </Link>
+        </div>
+      )}
     </div>
   );
 };

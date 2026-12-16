@@ -4,17 +4,21 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import {
   auth,
+  completeGoogleRedirect,
   db,
   handleFirestoreError,
   logOut,
   OperationType,
   signInWithCredentials,
   signInWithGoogle,
+  signInWithGoogleRedirect,
   testConnection,
 } from '../lib/firebase';
+import { DEMO_USERS } from '../data/demoData';
 import type { UserProfile, UserRole } from '../types/domain';
 
 const BOOTSTRAP_ADMIN_EMAIL = 'suryanarayananks2007@gmail.com';
+const DEMO_SESSION_KEY = 'smartattend_demo_uid';
 
 export interface PreviewOverride {
   role: UserRole;
@@ -29,6 +33,8 @@ interface AuthContextValue {
   profile: UserProfile | null;
   authReady: boolean;
   isRealAdmin: boolean;
+  isDemoMode: boolean;
+  canAdminPreview: boolean;
   effectiveRole: UserRole | null;
   effectiveTeacherId: string | undefined;
   effectiveStudentId: string | undefined;
@@ -37,7 +43,9 @@ interface AuthContextValue {
   previewOverride: PreviewOverride | null;
   setPreviewOverride: (ov: PreviewOverride | null) => void;
   loginWithGoogle: () => Promise<void>;
+  loginWithGoogleRedirect: () => Promise<void>;
   loginWithEmail: (email: string, password: string) => Promise<void>;
+  loginAsDemoUser: (demoUid: string) => void;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -49,6 +57,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [isRealAdmin, setIsRealAdmin] = useState(false);
+  const [isDemoMode, setIsDemoMode] = useState(false);
   const [previewOverride, setPreviewOverride] = useState<PreviewOverride | null>(null);
 
   useEffect(() => {
@@ -120,14 +129,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   useEffect(() => {
+    void completeGoogleRedirect().catch((err) => {
+      console.warn('Google redirect check note:', err);
+    });
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
       setFirebaseUser(fbUser);
       if (fbUser && fbUser.emailVerified) {
+        sessionStorage.removeItem(DEMO_SESSION_KEY);
+        setIsDemoMode(false);
         await syncUserRecord(fbUser);
       } else {
-        setProfile(null);
-        setIsRealAdmin(false);
-        setPreviewOverride(null);
+        const savedDemoUid = sessionStorage.getItem(DEMO_SESSION_KEY);
+        const demoUser = savedDemoUid ? DEMO_USERS.find((u) => u.uid === savedDemoUid) : null;
+        if (demoUser) {
+          setIsDemoMode(true);
+          setIsRealAdmin(false);
+          setProfile(demoUser);
+        } else {
+          setIsDemoMode(false);
+          setProfile(null);
+          setIsRealAdmin(false);
+          setPreviewOverride(null);
+        }
       }
       setAuthReady(true);
     });
@@ -135,16 +158,42 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const loginWithGoogle = async () => {
+    sessionStorage.removeItem(DEMO_SESSION_KEY);
+    setIsDemoMode(false);
     await signInWithGoogle();
   };
 
+  const loginWithGoogleRedirect = async () => {
+    sessionStorage.removeItem(DEMO_SESSION_KEY);
+    setIsDemoMode(false);
+    await signInWithGoogleRedirect();
+  };
+
   const loginWithEmail = async (email: string, password: string) => {
+    sessionStorage.removeItem(DEMO_SESSION_KEY);
+    setIsDemoMode(false);
     await signInWithCredentials(email, password);
   };
 
-  const logout = async () => {
+  const loginAsDemoUser = (demoUid: string) => {
+    const demoUser = DEMO_USERS.find((u) => u.uid === demoUid);
+    if (!demoUser) return;
+    sessionStorage.setItem(DEMO_SESSION_KEY, demoUser.uid);
     setPreviewOverride(null);
-    await logOut();
+    setIsRealAdmin(false);
+    setIsDemoMode(true);
+    setProfile(demoUser);
+    setAuthReady(true);
+  };
+
+  const logout = async () => {
+    sessionStorage.removeItem(DEMO_SESSION_KEY);
+    setIsDemoMode(false);
+    setPreviewOverride(null);
+    setProfile(null);
+    if (firebaseUser) {
+      await logOut();
+    }
   };
 
   const refreshProfile = async () => {
@@ -153,26 +202,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const canAdminPreview = isRealAdmin || (isDemoMode && profile?.role === 'admin');
+
   const effectiveRole: UserRole | null =
-    isRealAdmin && previewOverride ? previewOverride.role : profile?.role ?? null;
+    canAdminPreview && previewOverride ? previewOverride.role : profile?.role ?? null;
 
   const effectiveTeacherId =
-    isRealAdmin && previewOverride?.role === 'teacher'
+    canAdminPreview && previewOverride?.role === 'teacher'
       ? previewOverride.teacherId
       : profile?.teacherId;
 
   const effectiveStudentId =
-    isRealAdmin && previewOverride?.role === 'student'
+    canAdminPreview && previewOverride?.role === 'student'
       ? previewOverride.studentId
       : profile?.studentId;
 
   const effectiveSectionId =
-    isRealAdmin && previewOverride?.role === 'student'
+    canAdminPreview && previewOverride?.role === 'student'
       ? previewOverride.sectionId
       : profile?.sectionId;
 
   const effectiveAssignedSectionIds =
-    isRealAdmin && previewOverride?.role === 'teacher'
+    canAdminPreview && previewOverride?.role === 'teacher'
       ? []
       : profile?.assignedSectionIds || [];
 
@@ -183,6 +234,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         profile,
         authReady,
         isRealAdmin,
+        isDemoMode,
+        canAdminPreview,
         effectiveRole,
         effectiveTeacherId,
         effectiveStudentId,
@@ -191,7 +244,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         previewOverride,
         setPreviewOverride,
         loginWithGoogle,
+        loginWithGoogleRedirect,
         loginWithEmail,
+        loginAsDemoUser,
         logout,
         refreshProfile,
       }}

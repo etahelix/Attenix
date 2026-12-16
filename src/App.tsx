@@ -96,7 +96,7 @@ const ProtectedPortalRoute: React.FC<{
   allowedRoles: UserRole[];
   children: React.ReactNode;
 }> = ({ allowedRoles, children }) => {
-  const { authReady, firebaseUser, profile, effectiveRole, isRealAdmin } = useAuth();
+  const { authReady, firebaseUser, profile, effectiveRole, isRealAdmin, isDemoMode } = useAuth();
   const { settings } = useData();
 
   if (!authReady) {
@@ -107,15 +107,19 @@ const ProtectedPortalRoute: React.FC<{
     );
   }
 
-  if (!firebaseUser || !firebaseUser.emailVerified || !profile) {
+  const isAuthenticated =
+    (isDemoMode && Boolean(profile)) ||
+    (Boolean(firebaseUser) && Boolean(firebaseUser?.emailVerified) && Boolean(profile));
+
+  if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
 
-  if (!profile.isActive) {
+  if (!profile?.isActive) {
     return <Navigate to="/403" replace />;
   }
 
-  if (settings.maintenanceMode && !isRealAdmin) {
+  if (settings.maintenanceMode && !isRealAdmin && !(isDemoMode && profile.role === 'admin')) {
     return <Navigate to="/maintenance" replace />;
   }
 
