@@ -9,7 +9,9 @@ import {
   FileText,
   Megaphone,
   Printer,
+  Search,
   ShieldCheck,
+  UserPlus,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -23,7 +25,10 @@ import {
   getISTDateParts,
 } from '../../lib/attendanceMath';
 import { exportToCSV, exportToExcel, exportToPDF, type ExportTablePayload } from '../../lib/reportExport';
+import { hashSecretSha256, provisionEmailPasswordAccount } from '../../lib/supabase';
+import { SrecLetterheadBanner } from '../../components/BrandAssets';
 import { EmptyState, PageHeader, StatCard, StatusLabel } from '../../components/UI';
+import academicPortrait from '../../assets/images/academic_portrait_1797396224156.jpg';
 import type { Announcement, AttendanceStatus, LeaveRequest, OnDutyRequest, UserRole } from '../../types/domain';
 
 type PortalRole = 'admin' | 'teacher' | 'student';
@@ -50,12 +55,12 @@ export const LeavePortalPage: React.FC<{ portal: PortalRole; mode?: 'apply' | 'h
   portal,
   mode = portal === 'student' ? 'history' : 'review',
 }) => {
-  const { firebaseUser, profile, effectiveStudentId, effectiveSectionId } = useAuth();
+  const { authUser, profile, effectiveStudentId, effectiveSectionId } = useAuth();
   const { students, sections, leaveRequests, submitLeave, reviewLeave, cancelLeave } = useData();
   const { showToast } = useToast();
   const { dateStr } = getISTDateParts();
 
-  const actorUid = firebaseUser?.uid || profile?.uid || '';
+  const actorUid = authUser?.id || profile?.uid || '';
   const student = students.find((s) => s.id === effectiveStudentId) || (portal === 'student' ? students[0] : undefined);
   const [leaveType, setLeaveType] = useState<LeaveRequest['leaveType']>('medical');
   const [startDate, setStartDate] = useState(dateStr);
@@ -255,12 +260,12 @@ export const OnDutyPortalPage: React.FC<{ portal: PortalRole; mode?: 'apply' | '
   portal,
   mode = portal === 'student' ? 'history' : 'review',
 }) => {
-  const { firebaseUser, profile, effectiveStudentId, effectiveSectionId } = useAuth();
+  const { authUser, profile, effectiveStudentId, effectiveSectionId } = useAuth();
   const { students, sections, onDutyRequests, submitOnDuty, reviewOnDuty, cancelOnDuty } = useData();
   const { showToast } = useToast();
   const { dateStr } = getISTDateParts();
 
-  const actorUid = firebaseUser?.uid || profile?.uid || '';
+  const actorUid = authUser?.id || profile?.uid || '';
   const student = students.find((s) => s.id === effectiveStudentId) || (portal === 'student' ? students[0] : undefined);
   const [category, setCategory] = useState<OnDutyRequest['category']>('college_event');
   const [eventTitle, setEventTitle] = useState('');
@@ -436,11 +441,11 @@ export const CorrectionsPortalPage: React.FC<{ portal: PortalRole; mode?: 'new' 
   portal,
   mode = 'list',
 }) => {
-  const { firebaseUser, profile, effectiveStudentId } = useAuth();
+  const { authUser, profile, effectiveStudentId } = useAuth();
   const { students, records, corrections, submitCorrection, reviewCorrection } = useData();
   const { showToast } = useToast();
 
-  const actorUid = firebaseUser?.uid || profile?.uid || '';
+  const actorUid = authUser?.id || profile?.uid || '';
   const student = students.find((s) => s.id === effectiveStudentId) || (portal === 'student' ? students[0] : undefined);
   const myRecords = records.filter((r) => r.studentId === student?.id);
 
@@ -633,9 +638,105 @@ export const ReportsPortalPage: React.FC<{ portal: PortalRole; mode?: 'dashboard
   const [reportType, setReportType] = useState<string>(REPORT_TYPES[0].id);
   const [dateFrom, setDateFrom] = useState(dateStr);
   const [sectionFilter, setSectionFilter] = useState('');
+  const [rollQuery, setRollQuery] = useState('');
+  const [selectedRollStudentId, setSelectedRollStudentId] = useState('');
 
   const sessionsById = useMemo(() => new Map(sessions.map((s) => [s.id, s])), [sessions]);
   const holidaysSet = useMemo(() => buildHolidayDateSet(holidays), [holidays]);
+
+  const sortedActiveStudents = useMemo(
+    () =>
+      [...students]
+        .filter((s) => s.isActive)
+        .sort((a, b) => a.registerNumber.localeCompare(b.registerNumber)),
+    [students]
+  );
+
+  const matchedRollStudent = useMemo(() => {
+    const q = rollQuery.trim().toLowerCase();
+    if (q) {
+      return (
+        sortedActiveStudents.find((s) => s.registerNumber.toLowerCase() === q) ||
+        sortedActiveStudents.find(
+          (s) =>
+            s.registerNumber.toLowerCase().includes(q) ||
+            s.name.toLowerCase().includes(q)
+        )
+      );
+    }
+    if (selectedRollStudentId) {
+      return sortedActiveStudents.find((s) => s.id === selectedRollStudentId);
+    }
+    return undefined;
+  }, [rollQuery, selectedRollStudentId, sortedActiveStudents]);
+
+  const matchedStudentData = useMemo(() => {
+    if (!matchedRollStudent) return null;
+    const studentRecs = [...records]
+      .filter((r) => r.studentId === matchedRollStudent.id)
+      .sort((a, b) => {
+        if (a.date !== b.date) return b.date.localeCompare(a.date);
+        return a.periodNumber - b.periodNumber;
+      });
+    const summary = computeAttendanceSummary(studentRecs, settings, sessionsById, holidaysSet);
+    const subjectBreakdown = subjects.map((sub) => {
+      const subRecs = studentRecs.filter((r) => r.subjectId === sub.id);
+      const subSum = computeAttendanceSummary(subRecs, settings, sessionsById, holidaysSet);
+      return {
+        subject: sub,
+        ...subSum,
+      };
+    });
+    const sectionName =
+      sections.find((s) => s.id === matchedRollStudent.sectionId)?.name ||
+      matchedRollStudent.sectionId;
+
+    const exportPayload: ExportTablePayload = {
+      institutionName: settings.institutionName,
+      institutionAddress: settings.address,
+      title: `Individual Student Attendance Report — ${matchedRollStudent.registerNumber} (${matchedRollStudent.name})`,
+      subtitle: `Section: ${sectionName} · Generated on ${dateStr}`,
+      dateRange: `Overall Conducted: ${summary.conducted} · Attended: ${summary.attended} (${summary.percentage}%)`,
+      columns:
+        studentRecs.length > 0
+          ? ['Date', 'Period', 'Subject Code', 'Subject Name', 'Status', 'Remarks']
+          : ['Course Code', 'Subject Name', 'Conducted', 'Attended', 'Missed', 'Percentage'],
+      rows:
+        studentRecs.length > 0
+          ? studentRecs.map((r) => [
+              r.date,
+              `P${r.periodNumber}`,
+              r.subjectCode || '',
+              r.subjectName || '',
+              r.status,
+              r.remarks || '—',
+            ])
+          : subjectBreakdown.map((item) => [
+              item.subject.code,
+              item.subject.name,
+              item.conducted,
+              item.attended,
+              item.missed,
+              `${item.percentage}%`,
+            ]),
+      summaryLines: [
+        `Roll Number: ${matchedRollStudent.registerNumber}`,
+        `Student Name: ${matchedRollStudent.name} · Section: ${sectionName}`,
+        `Conducted: ${summary.conducted} | Attended (P/OD): ${summary.attended} | Absent/Missed: ${summary.missed} | Percentage: ${summary.percentage}%`,
+        `Minimum Policy Threshold: ${settings.minAttendancePercent}%`,
+      ],
+      filenameBase: `student-${matchedRollStudent.registerNumber}-attendance-${dateStr}`,
+    };
+
+    return {
+      student: matchedRollStudent,
+      sectionName,
+      summary,
+      studentRecs,
+      subjectBreakdown,
+      exportPayload,
+    };
+  }, [matchedRollStudent, records, settings, sessionsById, holidaysSet, subjects, sections, dateStr]);
 
   const scopedStudents = useMemo(() => {
     if (portal === 'student') {
@@ -684,7 +785,7 @@ export const ReportsPortalPage: React.FC<{ portal: PortalRole; mode?: 'dashboard
         return [sub.code, sub.name, sum.conducted, sum.attended, sum.missed, `${sum.percentage}%`];
       });
     } else if (reportType === 'daily_absentee') {
-      const abs = scopedRecords.filter((r) => (r.status === 'A' || r.status === 'LV') && (!dateFrom || r.date === dateFrom));
+      const abs = scopedRecords.filter((r) => (r.status === 'A' || r.status === 'LV' || r.status === 'Sus') && (!dateFrom || r.date === dateFrom));
       columns = ['Date', 'Period', 'Register No', 'Student', 'Subject', 'Status', 'Remarks'];
       rows = abs.map((r) => [r.date, `P${r.periodNumber}`, r.registerNumber || '', r.studentName || '', r.subjectName || '', r.status, r.remarks || '']);
     } else if (reportType === 'teacher_compliance') {
@@ -806,6 +907,23 @@ export const ReportsPortalPage: React.FC<{ portal: PortalRole; mode?: 'dashboard
     showToast(`Report exported (${fmt.toUpperCase()})`, 'success');
   };
 
+  const handleStudentExport = async (fmt: 'pdf' | 'excel' | 'csv' | 'print') => {
+    if (!matchedStudentData) return;
+    const payload = matchedStudentData.exportPayload;
+    if (fmt === 'print') window.print();
+    else if (fmt === 'pdf') exportToPDF(payload);
+    else if (fmt === 'excel') exportToExcel(payload);
+    else exportToCSV(payload);
+    await recordReportExport({
+      reportType: 'student_individual',
+      format: fmt,
+      title: payload.title,
+      dateRange: payload.dateRange,
+      rowCount: payload.rows.length,
+    });
+    showToast(`Downloaded attendance for ${matchedStudentData.student.registerNumber} (${fmt.toUpperCase()})`, 'success');
+  };
+
   if (mode === 'history') {
     return (
       <div className="space-y-5">
@@ -852,11 +970,21 @@ export const ReportsPortalPage: React.FC<{ portal: PortalRole; mode?: 'dashboard
 
   return (
     <div className="space-y-5">
+      <SrecLetterheadBanner subtitle="Sri Ramakrishna Engineering College · Department of EEE · Official Reports & Roll Number Export" />
+
       <PageHeader
         title={mode === 'dashboard' ? 'Reports Dashboard & Generator' : 'Attendance Report Generator'}
-        subtitle="Institutional reports with PDF signature blocks, Excel workbooks, CSV, and print formatting."
+        subtitle="Download individual student reports by roll number or export institution-wide PDF, Excel, CSV, and print tables."
         actions={
           <div className="flex flex-wrap gap-2 no-print">
+            {portal !== 'student' && (
+              <Link
+                to={portal === 'admin' ? '/admin/attendance/overall' : '/teacher/attendance/overall'}
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                Overall Attendance Table
+              </Link>
+            )}
             {portal === 'admin' && (
               <Link to="/admin/reports/history" className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium">
                 Export History
@@ -877,6 +1005,201 @@ export const ReportsPortalPage: React.FC<{ portal: PortalRole; mode?: 'dashboard
           </div>
         }
       />
+
+      {portal !== 'student' && (
+        <div className="rounded-xl border-2 border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-[#0F294A] dark:text-slate-100">
+                Download Student Attendance by Roll Number
+              </h3>
+              <p className="text-xs text-slate-500">
+                Enter any student roll number (e.g. <span className="font-mono">71812503001</span> or <span className="font-mono">2503132</span>) or pick from the directory to download their attendance sheet.
+              </p>
+            </div>
+            {matchedStudentData && (
+              <div className="flex flex-wrap gap-2 no-print">
+                <button
+                  type="button"
+                  onClick={() => void handleStudentExport('pdf')}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#0F294A] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#173B69]"
+                >
+                  <FileText className="w-3.5 h-3.5" /> Download Student PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleStudentExport('excel')}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-medium"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" /> Student Excel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleStudentExport('csv')}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-medium"
+                >
+                  <Download className="w-3.5 h-3.5" /> Student CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleStudentExport('print')}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-medium"
+                >
+                  <Printer className="w-3.5 h-3.5" /> Print
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 no-print">
+            <div>
+              <label className="block text-xs font-medium text-slate-500 mb-1">Search Roll Number or Student Name</label>
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={rollQuery}
+                  onChange={(e) => setRollQuery(e.target.value)}
+                  placeholder="Enter Roll No (e.g. 2503132 or 71812503001)..."
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-9 pr-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-500 mb-1">Or Select Student Directly</label>
+              <select
+                value={matchedRollStudent?.id || selectedRollStudentId}
+                onChange={(e) => {
+                  setSelectedRollStudentId(e.target.value);
+                  setRollQuery('');
+                }}
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm"
+              >
+                <option value="">Select student by Roll No...</option>
+                {sortedActiveStudents.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.registerNumber} — {st.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {matchedStudentData ? (
+            <div className="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-3">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <div className="border-2 border-slate-900 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-2.5">
+                  <span className="text-[10px] uppercase font-bold text-slate-500 block">Roll Number</span>
+                  <span className="font-mono text-xs font-bold">{matchedStudentData.student.registerNumber}</span>
+                </div>
+                <div className="border-2 border-slate-900 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-2.5 sm:col-span-2">
+                  <span className="text-[10px] uppercase font-bold text-slate-500 block">Student Name & Class</span>
+                  <span className="text-xs font-bold">{matchedStudentData.student.name} · {matchedStudentData.sectionName}</span>
+                </div>
+                <div className="border-2 border-slate-900 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-2.5">
+                  <span className="text-[10px] uppercase font-bold text-slate-500 block">Attended / Conducted</span>
+                  <span className="font-mono text-xs font-bold tabular-nums">
+                    {matchedStudentData.summary.attended} / {matchedStudentData.summary.conducted}
+                  </span>
+                </div>
+                <div
+                  className={`border-2 border-slate-900 dark:border-slate-700 p-2.5 text-white ${
+                    matchedStudentData.summary.conducted === 0
+                      ? 'bg-slate-700'
+                      : matchedStudentData.summary.percentage >= settings.minAttendancePercent
+                      ? 'bg-emerald-800'
+                      : 'bg-red-800'
+                  }`}
+                >
+                  <span className="text-[10px] uppercase font-bold text-white/80 block">Overall %</span>
+                  <span className="font-mono text-sm font-bold tabular-nums">{matchedStudentData.summary.percentage}%</span>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse border-2 border-slate-900 dark:border-slate-600 text-xs">
+                  <thead>
+                    <tr className="bg-[#0F294A] text-white">
+                      <th className="border-2 border-slate-900 px-2.5 py-1 text-left">Course Code</th>
+                      <th className="border-2 border-slate-900 px-2.5 py-1 text-left">Subject Name</th>
+                      <th className="border-2 border-slate-900 px-2.5 py-1 text-right">Conducted</th>
+                      <th className="border-2 border-slate-900 px-2.5 py-1 text-right">Attended</th>
+                      <th className="border-2 border-slate-900 px-2.5 py-1 text-right">Missed</th>
+                      <th className="border-2 border-slate-900 px-2.5 py-1 text-right">%</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {matchedStudentData.subjectBreakdown.map((item) => (
+                      <tr key={item.subject.id} className="bg-white dark:bg-slate-900">
+                        <td className="border-2 border-slate-900 dark:border-slate-700 px-2.5 py-1 font-mono font-bold">
+                          {item.subject.code}
+                        </td>
+                        <td className="border-2 border-slate-900 dark:border-slate-700 px-2.5 py-1">
+                          {item.subject.name}
+                        </td>
+                        <td className="border-2 border-slate-900 dark:border-slate-700 px-2.5 py-1 text-right tabular-nums">
+                          {item.conducted}
+                        </td>
+                        <td className="border-2 border-slate-900 dark:border-slate-700 px-2.5 py-1 text-right tabular-nums">
+                          {item.attended}
+                        </td>
+                        <td className="border-2 border-slate-900 dark:border-slate-700 px-2.5 py-1 text-right tabular-nums">
+                          {item.missed}
+                        </td>
+                        <td className="border-2 border-slate-900 dark:border-slate-700 px-2.5 py-1 text-right font-bold tabular-nums">
+                          {item.percentage}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {matchedStudentData.studentRecs.length > 0 && (
+                <div className="overflow-x-auto">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400 mb-1">
+                    Period-Wise Attendance History ({matchedStudentData.studentRecs.length} entries)
+                  </p>
+                  <table className="w-full border-collapse border-2 border-slate-900 dark:border-slate-600 text-xs">
+                    <thead>
+                      <tr className="bg-slate-800 text-white">
+                        <th className="border-2 border-slate-900 px-2 py-1 text-left">Date</th>
+                        <th className="border-2 border-slate-900 px-2 py-1 text-center">Period</th>
+                        <th className="border-2 border-slate-900 px-2 py-1 text-left">Subject</th>
+                        <th className="border-2 border-slate-900 px-2 py-1 text-center">Status</th>
+                        <th className="border-2 border-slate-900 px-2 py-1 text-left">Remarks</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {matchedStudentData.studentRecs.slice(0, 25).map((r) => (
+                        <tr key={r.id}>
+                          <td className="border-2 border-slate-900 dark:border-slate-700 px-2 py-1 font-mono">{r.date}</td>
+                          <td className="border-2 border-slate-900 dark:border-slate-700 px-2 py-1 text-center font-mono">
+                            P{r.periodNumber}
+                          </td>
+                          <td className="border-2 border-slate-900 dark:border-slate-700 px-2 py-1">
+                            {r.subjectCode} · {r.subjectName}
+                          </td>
+                          <td className="border-2 border-slate-900 dark:border-slate-700 px-2 py-1 text-center">
+                            <StatusLabel status={r.status} />
+                          </td>
+                          <td className="border-2 border-slate-900 dark:border-slate-700 px-2 py-1 text-slate-500">
+                            {r.remarks || '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          ) : rollQuery.trim() ? (
+            <p className="text-xs text-red-600 dark:text-red-400">
+              No student matched roll number or name &ldquo;{rollQuery}&rdquo;.
+            </p>
+          ) : null}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 no-print">
         <div>
@@ -1113,6 +1436,12 @@ export const AdminUsersPage: React.FC = () => {
   const { users, teachers, students, sections, upsertDoc } = useData();
   const { showToast } = useToast();
 
+  const [selectedTeacherId, setSelectedTeacherId] = useState('');
+  const [teacherUsernameOrEmail, setTeacherUsernameOrEmail] = useState('');
+  const [teacherDisplayName, setTeacherDisplayName] = useState('');
+  const [teacherPassword, setTeacherPassword] = useState('');
+  const [creatingTeacher, setCreatingTeacher] = useState(false);
+
   const updateUser = async (uid: string, patch: Record<string, unknown>) => {
     const existing = users.find((u) => u.uid === uid);
     if (!existing) return;
@@ -1120,19 +1449,180 @@ export const AdminUsersPage: React.FC = () => {
     showToast('User updated', 'success');
   };
 
+  const handleSelectTeacherProfile = (tid: string) => {
+    setSelectedTeacherId(tid);
+    const t = teachers.find((x) => x.id === tid);
+    if (t) {
+      setTeacherUsernameOrEmail(t.email);
+      setTeacherDisplayName(t.name);
+    }
+  };
+
+  const handleCreateTeacherAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const rawIdentifier = teacherUsernameOrEmail.trim();
+    if (!rawIdentifier || teacherPassword.length < 8) {
+      showToast('Invalid credentials', 'warning', 'Provide a username/email and password of at least 8 characters.');
+      return;
+    }
+
+    const matchedTeacher =
+      teachers.find((t) => t.id === selectedTeacherId) ||
+      teachers.find(
+        (t) =>
+          t.email.toLowerCase() === rawIdentifier.toLowerCase() ||
+          t.name.toLowerCase().includes(rawIdentifier.toLowerCase())
+      );
+
+    const resolvedEmail = rawIdentifier.includes('@')
+      ? rawIdentifier.toLowerCase()
+      : `${rawIdentifier.toLowerCase().replace(/[^a-z0-9._-]/g, '')}@srec.ac.in`;
+
+    const resolvedName =
+      teacherDisplayName.trim() || matchedTeacher?.name || rawIdentifier;
+
+    setCreatingTeacher(true);
+    try {
+      const { uid, needsEmailConfirm } = await provisionEmailPasswordAccount(
+        resolvedEmail,
+        teacherPassword,
+        {
+          role: 'teacher',
+          teacher_id: matchedTeacher?.id || '',
+          full_name: resolvedName,
+        }
+      );
+
+      await upsertDoc('users', {
+        id: uid,
+        uid,
+        email: resolvedEmail,
+        displayName: resolvedName,
+        role: 'teacher',
+        teacherId: matchedTeacher?.id || '',
+        employeeId: matchedTeacher?.employeeId || '',
+        departmentId: matchedTeacher?.departmentId || 'dept_eee',
+        sectionId: matchedTeacher?.assignedSectionIds?.[0] || '',
+        assignedSectionIds: matchedTeacher?.assignedSectionIds || [],
+        isActive: true,
+        theme: 'light',
+        language: 'en-IN',
+        notificationsEnabled: true,
+      });
+
+      if (matchedTeacher && matchedTeacher.email.toLowerCase() !== resolvedEmail) {
+        await upsertDoc('teachers', {
+          ...matchedTeacher,
+          email: resolvedEmail,
+        });
+      }
+
+      setTeacherPassword('');
+      showToast(
+        'Teacher login account created',
+        needsEmailConfirm ? 'warning' : 'success',
+        needsEmailConfirm
+          ? `Account created for ${resolvedEmail}. Disable "Confirm email" in Supabase Auth → Providers → Email so the teacher can sign in immediately.`
+          : `Teacher can now sign in at /login/teacher using "${resolvedEmail}" or their name.`
+      );
+    } catch (err) {
+      showToast(
+        'Unable to create teacher account',
+        'error',
+        err instanceof Error ? err.message : 'Check Supabase Email provider settings.'
+      );
+    } finally {
+      setCreatingTeacher(false);
+    }
+  };
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         title="User Account Management"
-        subtitle="Manage account roles and map authenticated users to Teacher or Student profiles."
+        subtitle="Create faculty login credentials, manage roles, and link accounts to Teacher or Student records."
         actions={
           <Link to="/admin/permissions" className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-medium">
             Roles & Permissions
           </Link>
         }
       />
+
+      <form
+        onSubmit={handleCreateTeacherAccount}
+        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4"
+      >
+        <div className="flex items-center gap-2">
+          <UserPlus className="w-4 h-4 text-[#0F294A] dark:text-blue-400" />
+          <h3 className="text-sm font-semibold">Create Teacher Login Account (Username / Email & Password)</h3>
+        </div>
+        <p className="text-xs text-slate-500">
+          Only administrators provision faculty logins. Students sign in directly via Google using their <span className="font-mono">@srec.ac.in</span> email address.
+        </p>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label className="block text-xs font-medium text-slate-500 mb-1">Faculty Profile</label>
+            <select
+              value={selectedTeacherId}
+              onChange={(e) => handleSelectTeacherProfile(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm"
+            >
+              <option value="">Select Faculty (optional)...</option>
+              {teachers.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} ({t.employeeId})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-500 mb-1">Username or Faculty Email</label>
+            <input
+              type="text"
+              required
+              value={teacherUsernameOrEmail}
+              onChange={(e) => setTeacherUsernameOrEmail(e.target.value)}
+              placeholder="e.g. Balamurugan or balamurugan.k@srec.ac.in"
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-500 mb-1">Display Name</label>
+            <input
+              type="text"
+              value={teacherDisplayName}
+              onChange={(e) => setTeacherDisplayName(e.target.value)}
+              placeholder="e.g. Dr. K. Balamurugan"
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-500 mb-1">Initial Password (min 8 chars)</label>
+            <input
+              type="password"
+              required
+              minLength={8}
+              value={teacherPassword}
+              onChange={(e) => setTeacherPassword(e.target.value)}
+              placeholder="Enter password..."
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm"
+            />
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={creatingTeacher}
+          className="inline-flex items-center gap-2 rounded-lg bg-[#0F294A] px-4 py-2 text-xs font-medium text-white hover:bg-[#173B69] disabled:opacity-60"
+        >
+          <UserPlus className="w-3.5 h-3.5" />
+          {creatingTeacher ? 'Creating Account...' : 'Create Teacher Login Account'}
+        </button>
+      </form>
+
       {users.length === 0 ? (
-        <EmptyState title="No user accounts found" description="Users appear automatically upon Google or Email sign-in." />
+        <EmptyState title="No user accounts found" description="Users appear automatically upon Google or Email sign-in or once provisioned above." />
       ) : (
         <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -1275,7 +1765,7 @@ export const AdminPermissionsPage: React.FC = () => {
     <div className="space-y-5">
       <PageHeader
         title="Roles & Permissions Matrix"
-        subtitle="Role-based access controls enforced across routes and Firestore security rules."
+        subtitle="Role-based access controls enforced across routes and Supabase PostgreSQL Row Level Security (RLS) policies."
         actions={
           <button type="button" onClick={() => void seedRoles()} className="rounded-lg bg-[#0F294A] px-4 py-2 text-xs font-medium text-white">
             Sync Default Role Matrix
@@ -1459,7 +1949,7 @@ export const AdminBackupsPage: React.FC = () => {
 };
 
 export const AdminSettingsPage: React.FC = () => {
-  const { settings, saveSettings, loadDemoInstitutionData } = useData();
+  const { settings, saveSettings } = useData();
   const { showToast } = useToast();
   const [form, setForm] = useState(settings);
   const [saving, setSaving] = useState(false);
@@ -1592,17 +2082,6 @@ export const AdminSettingsPage: React.FC = () => {
           >
             {saving ? 'Saving...' : 'Save Institutional Policy'}
           </button>
-          <button
-            type="button"
-            onClick={() =>
-              void loadDemoInstitutionData().then(() =>
-                showToast('Demo dataset loaded', 'success', 'Clearly labelled demo departments, timetable, teachers, and students ready.')
-              )
-            }
-            className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
-          >
-            Load Demonstration Dataset
-          </button>
         </div>
       </form>
     </div>
@@ -1613,17 +2092,19 @@ export const ProfileSettingsHelpPage: React.FC<{
   portal: PortalRole;
   section: 'profile' | 'settings' | 'help';
 }> = ({ portal, section }) => {
-  const { profile, firebaseUser, isDemoMode } = useAuth();
+  const { profile, authUser } = useAuth();
   const { theme, setTheme } = useTheme();
-  const { upsertDoc } = useData();
+  const { settings, saveSettings, upsertDoc } = useData();
   const { showToast } = useToast();
   const [displayName, setDisplayName] = useState(profile?.displayName || '');
   const [language, setLanguage] = useState(profile?.language || 'en-IN');
+  const [newMasterKey, setNewMasterKey] = useState('');
+  const [savingMasterKey, setSavingMasterKey] = useState(false);
 
   if (section === 'help') {
     return (
       <div className="space-y-5 max-w-3xl">
-        <PageHeader title="Portal Help & Documentation" subtitle="Quick operational guides for SmartAttend workflows." />
+        <PageHeader title="Portal Help & Documentation" subtitle="Quick operational guides for A T T E N I X workflows." />
         <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 text-sm text-slate-600 dark:text-slate-300">
           <div>
             <h3 className="font-semibold text-slate-900 dark:text-slate-100">Independent Subject Teacher Marking</h3>
@@ -1631,7 +2112,7 @@ export const ProfileSettingsHelpPage: React.FC<{
           </div>
           <div>
             <h3 className="font-semibold text-slate-900 dark:text-slate-100">Attendance Status Codes</h3>
-            <p className="mt-1">P (Present), A (Absent), L (Late), OD (On Duty), LV (Approved Leave), and NM (Not Marked / Pending submission).</p>
+            <p className="mt-1">P (Present), A (Absent), OD (On Duty), Sus (Suspended), and NM (Not Marked / Pending submission).</p>
           </div>
           <div>
             <h3 className="font-semibold text-slate-900 dark:text-slate-100">Support Contact</h3>
@@ -1703,7 +2184,7 @@ export const ProfileSettingsHelpPage: React.FC<{
       <PageHeader title="My Profile" subtitle={`Portal Role: ${portal.toUpperCase()}`} />
       <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 flex flex-col sm:flex-row gap-6 items-start">
         <img
-          src="/src/assets/images/academic_portrait_1797396224156.jpg"
+          src={academicPortrait}
           alt="Academic profile avatar"
           className="w-24 h-24 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
           referrerPolicy="no-referrer"
@@ -1721,7 +2202,7 @@ export const ProfileSettingsHelpPage: React.FC<{
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div className="rounded-lg border border-slate-100 dark:border-slate-800 p-3">
               <span className="text-slate-500 block">Email</span>
-              <span className="font-medium">{firebaseUser?.email || profile?.email}</span>
+              <span className="font-medium">{authUser?.email || profile?.email}</span>
             </div>
             <div className="rounded-lg border border-slate-100 dark:border-slate-800 p-3">
               <span className="text-slate-500 block">Linked ID</span>
@@ -1745,18 +2226,59 @@ export const ProfileSettingsHelpPage: React.FC<{
         </div>
       </div>
 
-      {portal === 'admin' && !isDemoMode && (
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-3">
-          <h3 className="text-sm font-semibold">Common Administrator Password</h3>
-          <p className="text-xs text-slate-600 dark:text-slate-400">
-            Attach or rotate a shared administrator password for your account ({firebaseUser?.email || profile?.email}) so coordinators can sign in at <span className="font-mono">/login/admin</span> using username <span className="font-mono">admin</span>. Ensure Email/Password sign-in is enabled in Firebase Console Authentication.
-          </p>
-          <Link
-            to="/change-password"
-            className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
-          >
-            Set / Update Common Administrator Password
-          </Link>
+      {portal === 'admin' && (
+        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5">
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold">Common Administrator Password</h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              Attach or rotate the administrator password for your account ({authUser?.email || profile?.email}) so authorized coordinators can sign in at <span className="font-mono">/login/admin</span> using username <span className="font-mono">admin</span>.
+            </p>
+            <Link
+              to="/change-password"
+              className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              Set / Update Common Administrator Password
+            </Link>
+          </div>
+
+          <div className="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-3">
+            <h4 className="text-sm font-semibold">Administrator Master Key</h4>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              Require an institutional Master Key alongside email/username &amp; password at <span className="font-mono">/login/admin</span>. Stored securely as a SHA-256 hash in Supabase. Status:{' '}
+              <strong>{settings.adminMasterKeyHash ? 'Configured' : 'Not set yet'}</strong>
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="password"
+                value={newMasterKey}
+                onChange={(e) => setNewMasterKey(e.target.value)}
+                placeholder="Enter new Master Key (min 6 characters)..."
+                className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm"
+              />
+              <button
+                type="button"
+                disabled={savingMasterKey}
+                onClick={async () => {
+                  if (newMasterKey.trim().length < 6) {
+                    showToast('Master Key too short', 'warning', 'Use at least 6 characters.');
+                    return;
+                  }
+                  setSavingMasterKey(true);
+                  try {
+                    const hash = await hashSecretSha256(newMasterKey);
+                    await saveSettings({ ...settings, adminMasterKeyHash: hash });
+                    setNewMasterKey('');
+                    showToast('Administrator Master Key updated', 'success');
+                  } finally {
+                    setSavingMasterKey(false);
+                  }
+                }}
+                className="rounded-lg bg-[#0F294A] px-4 py-2 text-xs font-medium text-white hover:bg-[#173B69] disabled:opacity-60"
+              >
+                {savingMasterKey ? 'Saving...' : 'Save Master Key'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

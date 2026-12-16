@@ -13,9 +13,11 @@ import {
 } from 'recharts';
 import {
   CalendarPlus,
+  ClipboardCheck,
   Database,
   FileBarChart2,
   FileSpreadsheet,
+  Table2,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -27,10 +29,13 @@ import {
   getISTDateParts,
 } from '../../lib/attendanceMath';
 import { LoadingSkeleton, PageHeader, StatCard } from '../../components/UI';
+import { SrecCampusPhoto, SrecLetterheadBanner } from '../../components/BrandAssets';
 
 export const AdminDashboardPage: React.FC = () => {
   const {
     loading,
+    schemaMissing,
+    refreshData,
     settings,
     students,
     teachers,
@@ -42,10 +47,8 @@ export const AdminDashboardPage: React.FC = () => {
     holidays,
     auditLogs,
     generateDailySessionsForDate,
-    loadDemoInstitutionData,
   } = useData();
   const { showToast } = useToast();
-  const [busyDemo, setBusyDemo] = useState(false);
   const [busyGen, setBusyGen] = useState(false);
 
   const { dateStr: todayStr } = getISTDateParts();
@@ -128,18 +131,6 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
-  const handleLoadDemo = async () => {
-    setBusyDemo(true);
-    try {
-      await loadDemoInstitutionData();
-      showToast('Institutional demonstration dataset loaded', 'success');
-    } catch (err) {
-      showToast('Could not load demonstration dataset', 'error', err instanceof Error ? err.message : '');
-    } finally {
-      setBusyDemo(false);
-    }
-  };
-
   if (loading) return <LoadingSkeleton rows={6} />;
 
   return (
@@ -151,6 +142,14 @@ export const AdminDashboardPage: React.FC = () => {
           <>
             <button
               type="button"
+              onClick={() => void refreshData()}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              <Database className="w-3.5 h-3.5" />
+              Refresh Database
+            </button>
+            <button
+              type="button"
               disabled={busyGen}
               onClick={handleGenerateToday}
               className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
@@ -159,33 +158,95 @@ export const AdminDashboardPage: React.FC = () => {
               Sync Today&apos;s Sessions
             </button>
             <Link
-              to="/admin/students/import"
+              to="/admin/attendance/overall"
               className="inline-flex items-center gap-2 rounded-lg bg-[#0F294A] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#173B69]"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              Bulk Import Students
+              <Table2 className="w-3.5 h-3.5" />
+              Overall Attendance Table
             </Link>
           </>
         }
       />
 
-      {students.length === 0 && departments.length === 0 && (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <SrecLetterheadBanner />
+
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900 grid md:grid-cols-12">
+        <div className="md:col-span-4 min-w-0 h-36 md:h-auto">
+          <SrecCampusPhoto className="w-full h-full object-cover" />
+        </div>
+        <div className="md:col-span-8 min-w-0 p-4 sm:p-5 flex flex-col justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold">Initial Institution Setup</h2>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              Your database is empty. Upload your student list, configure departments &amp; timetables, or load the clearly labelled institutional demonstration dataset to explore all workflows immediately.
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#0F294A] dark:text-blue-400">
+              Sri Ramakrishna Engineering College · Batch 2025 (Even Sem 2026–2027)
+            </p>
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              Live Supabase PostgreSQL institutional workspace managing II/IV EEE A (50 students) &amp; II/IV EEE B (49 students), 23 assigned faculty members, and period-wise P / A / OD / Sus registers.
             </p>
           </div>
-          <button
-            type="button"
-            disabled={busyDemo}
-            onClick={handleLoadDemo}
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/admin/users"
+              className="rounded-lg bg-[#0F294A] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#173B69]"
+            >
+              Provision Teacher Accounts
+            </Link>
+            <Link
+              to="/admin/reports/generate"
+              className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              Download Student Report by Roll No
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {schemaMissing && (
+        <div className="rounded-xl border-2 border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-sm font-bold text-amber-900 dark:text-amber-200">
+              Supabase Database Tables Not Yet Created
+            </h2>
+            <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">
+              Your Supabase connection is active, but the SQL tables from <span className="font-mono">supabase/schema.sql</span> have not been executed yet. Paste and run <span className="font-mono">supabase/schema.sql</span> in Supabase SQL Editor, then click Check Connection &amp; Sync.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <a
+              href="https://supabase.com/dashboard/project/bdmwcdokbptuohkccefe/sql/new"
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-lg bg-amber-700 hover:bg-amber-800 px-3.5 py-2 text-xs font-medium text-white"
+            >
+              Open Supabase SQL Editor →
+            </a>
+            <button
+              type="button"
+              onClick={() => void refreshData()}
+              className="rounded-lg border border-amber-400 dark:border-amber-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-medium"
+            >
+              Recheck Tables
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!schemaMissing && students.length === 0 && departments.length === 0 && (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-base font-semibold">Initial Database Population Required</h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+              All records are stored strictly in PostgreSQL. Run <span className="font-mono">supabase/schema.sql</span> inside Supabase SQL Editor to insert departments, teachers, logins, students, and timetables.
+            </p>
+          </div>
+          <a
+            href="https://supabase.com/dashboard/project/bdmwcdokbptuohkccefe/sql/new"
+            target="_blank"
+            rel="noreferrer"
             className="inline-flex items-center gap-2 rounded-lg bg-[#0F294A] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#173B69] shrink-0"
           >
             <Database className="w-4 h-4" />
-            {busyDemo ? 'Loading Dataset...' : 'Load Demonstration Dataset'}
-          </button>
+            Open Supabase SQL Editor →
+          </a>
         </div>
       )}
 
@@ -218,7 +279,21 @@ export const AdminDashboardPage: React.FC = () => {
       </div>
 
       {/* Quick Actions */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
+        <Link
+          to="/admin/attendance/teachers"
+          className="flex items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+        >
+          <ClipboardCheck className="w-4 h-4 text-[#0F294A] dark:text-blue-400" />
+          Teacher Tables
+        </Link>
+        <Link
+          to="/admin/attendance/overall"
+          className="flex items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+        >
+          <Table2 className="w-4 h-4 text-[#0F294A] dark:text-blue-400" />
+          Overall Table
+        </Link>
         <Link
           to="/admin/students/add"
           className="flex items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
@@ -241,13 +316,6 @@ export const AdminDashboardPage: React.FC = () => {
           Import Roster
         </Link>
         <Link
-          to="/admin/timetable/editor"
-          className="flex items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
-        >
-          <CalendarPlus className="w-4 h-4 text-[#0F294A] dark:text-blue-400" />
-          Timetable Editor
-        </Link>
-        <Link
           to="/admin/reports/generate"
           className="flex items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
         >
@@ -258,9 +326,9 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* Charts */}
       <div className="grid lg:grid-cols-2 gap-6">
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+        <div className="min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5">
           <h2 className="text-sm font-semibold">Recent Daily Attendance Trend (%)</h2>
-          <div className="mt-4 h-64">
+          <div className="mt-4 h-64 w-full min-w-0">
             {weeklyTrend.length === 0 ? (
               <p className="text-xs text-slate-500 pt-20 text-center">
                 No attendance submissions recorded yet.
@@ -279,9 +347,9 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+        <div className="min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5">
           <h2 className="text-sm font-semibold">Department &amp; Subject Attendance Comparison (%)</h2>
-          <div className="mt-4 h-64">
+          <div className="mt-4 h-64 w-full min-w-0">
             {subjectComparison.length === 0 && deptComparison.length === 0 ? (
               <p className="text-xs text-slate-500 pt-20 text-center">
                 Department and subject metrics will appear once sessions are marked.
@@ -309,14 +377,14 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* Today's Submission Status & Audit Activity */}
       <div className="grid lg:grid-cols-2 gap-6">
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-          <div className="flex items-center justify-between">
+        <div className="min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">Today&apos;s Period Submission Status</h2>
             <Link to="/admin/attendance/daily" className="text-xs text-[#0F294A] dark:text-blue-400 hover:underline">
               Open Day-Wise Register
             </Link>
           </div>
-          <div className="mt-4 overflow-x-auto">
+          <div className="mt-4 overflow-x-auto w-full">
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-left text-slate-500">
@@ -364,8 +432,8 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-          <div className="flex items-center justify-between">
+        <div className="min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">Recent Institutional Activity</h2>
             <Link to="/admin/audit-logs" className="text-xs text-[#0F294A] dark:text-blue-400 hover:underline">
               Audit Logs

@@ -50,7 +50,10 @@ function useScopedAttendanceData(portal: PortalType) {
   const scopedSessions = useMemo(() => {
     if (portal === 'admin' || !effectiveTeacherId) return data.sessions;
     return data.sessions.filter(
-      (s) => s.teacherId === effectiveTeacherId || s.substituteTeacherId === effectiveTeacherId
+      (s) =>
+        s.teacherId === effectiveTeacherId ||
+        s.substituteTeacherId === effectiveTeacherId ||
+        s.coTeacherIds?.includes(effectiveTeacherId)
     );
   }, [portal, effectiveTeacherId, data.sessions]);
 
@@ -68,11 +71,14 @@ function useScopedAttendanceData(portal: PortalType) {
     }
     const set = new Set<string>();
     data.timetables
-      .filter((t) => t.teacherId === effectiveTeacherId)
+      .filter((t) => t.teacherId === effectiveTeacherId || t.coTeacherIds?.includes(effectiveTeacherId))
       .forEach((t) => set.add(t.sectionId));
+    data.assignments
+      .filter((a) => a.teacherId === effectiveTeacherId)
+      .forEach((a) => set.add(a.sectionId));
     scopedSessions.forEach((s) => set.add(s.sectionId));
     return set;
-  }, [portal, effectiveTeacherId, data.sections, data.timetables, scopedSessions]);
+  }, [portal, effectiveTeacherId, data.sections, data.timetables, data.assignments, scopedSessions]);
 
   const scopedStudents = useMemo(
     () =>
@@ -177,12 +183,14 @@ export const AttendanceOverviewPage: React.FC = () => {
   };
 
   const quickViews = [
+    { title: 'Teacher Attendance Tables', desc: 'Separate table register per faculty member for their periods.', to: '/admin/attendance/teachers' },
+    { title: 'Overall Attendance Table', desc: 'Consolidated 99-student course & cumulative attendance table.', to: '/admin/attendance/overall' },
     { title: 'Day-wise Matrix', desc: 'Period 1 to 8 grid per student with color-coded statuses.', to: '/admin/attendance/daily' },
     { title: 'Period-wise Sessions', desc: 'Inspect period submissions by section and teacher.', to: '/admin/attendance/period' },
     { title: 'Subject-wise Summary', desc: 'Conducted hours and percentages across all courses.', to: '/admin/attendance/subject' },
     { title: 'Monthly Register', desc: 'Calendar month consolidation and CSV/PDF export.', to: '/admin/attendance/monthly' },
     { title: 'Semester Register', desc: 'Full semester compliance across all active students.', to: '/admin/attendance/semester' },
-    { title: 'Daily Absentees', desc: 'Students marked Absent or Leave across periods.', to: '/admin/attendance/absentees' },
+    { title: 'Daily Absentees', desc: 'Students marked Absent, Leave, or Suspended across periods.', to: '/admin/attendance/absentees' },
     { title: 'Shortage Watchlist', desc: `Students below ${settings.minAttendancePercent}% threshold.`, to: '/admin/attendance/shortage' },
     { title: 'Pending Submissions', desc: 'Faculty sessions awaiting attendance submission.', to: '/admin/attendance/pending' },
   ];
@@ -331,7 +339,7 @@ export const DayWiseAttendancePage: React.FC<{ portal: PortalType }> = ({ portal
         const rec = recordLookup.get(`${stu.id}_p${p.periodNumber}`);
         if (!rec || rec.status === 'NM') unmarked += 1;
         else if (rec.status === 'P' || rec.status === 'OD' || rec.status === 'L') present += 1;
-        else if (rec.status === 'A' || rec.status === 'LV') absent += 1;
+        else if (rec.status === 'A' || rec.status === 'LV' || rec.status === 'Sus') absent += 1;
       });
       return { periodNumber: p.periodNumber, sess, present, absent, unmarked };
     });
@@ -1228,7 +1236,7 @@ export const AbsenteesPage: React.FC<{ portal: PortalType }> = ({ portal }) => {
       scopedRecords
         .filter(
           (r) =>
-            (r.status === 'A' || r.status === 'LV') &&
+            (r.status === 'A' || r.status === 'LV' || r.status === 'Sus') &&
             (!dateFilter || r.date === dateFilter) &&
             (!sectionFilter || r.sectionId === sectionFilter)
         )
@@ -1263,7 +1271,7 @@ export const AbsenteesPage: React.FC<{ portal: PortalType }> = ({ portal }) => {
     <div className="space-y-5">
       <PageHeader
         title="Absentee Report"
-        subtitle="Students marked Absent (A) or on Leave (LV) by date and period."
+        subtitle="Students marked Absent (A), Leave (LV), or Suspended (Sus) by date and period."
         actions={
           <div className="flex gap-2">
             <button

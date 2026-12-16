@@ -9,58 +9,58 @@ export const STATUS_META: Record<
   P: {
     label: 'Present',
     short: 'P',
-    bg: 'bg-emerald-50 dark:bg-emerald-950/50',
-    text: 'text-emerald-700 dark:text-emerald-300',
-    border: 'border-emerald-200 dark:border-emerald-800',
+    bg: 'bg-emerald-800 dark:bg-emerald-700',
+    text: 'text-white',
+    border: 'border-emerald-950 dark:border-emerald-500',
   },
   A: {
     label: 'Absent',
     short: 'A',
-    bg: 'bg-red-50 dark:bg-red-950/50',
-    text: 'text-red-700 dark:text-red-300',
-    border: 'border-red-200 dark:border-red-800',
+    bg: 'bg-red-800 dark:bg-red-700',
+    text: 'text-white',
+    border: 'border-red-950 dark:border-red-500',
   },
   L: {
     label: 'Late',
     short: 'L',
-    bg: 'bg-amber-50 dark:bg-amber-950/50',
-    text: 'text-amber-700 dark:text-amber-300',
-    border: 'border-amber-200 dark:border-amber-800',
+    bg: 'bg-amber-700 dark:bg-amber-600',
+    text: 'text-white',
+    border: 'border-amber-950 dark:border-amber-500',
   },
   OD: {
     label: 'On Duty',
     short: 'OD',
-    bg: 'bg-blue-50 dark:bg-blue-950/50',
-    text: 'text-blue-700 dark:text-blue-300',
-    border: 'border-blue-200 dark:border-blue-800',
+    bg: 'bg-blue-800 dark:bg-blue-700',
+    text: 'text-white',
+    border: 'border-blue-950 dark:border-blue-500',
   },
   LV: {
     label: 'Leave',
     short: 'LV',
-    bg: 'bg-purple-50 dark:bg-purple-950/50',
-    text: 'text-purple-700 dark:text-purple-300',
-    border: 'border-purple-200 dark:border-purple-800',
+    bg: 'bg-indigo-800 dark:bg-indigo-700',
+    text: 'text-white',
+    border: 'border-indigo-950 dark:border-indigo-500',
   },
   Sus: {
     label: 'Suspended',
     short: 'Sus',
-    bg: 'bg-yellow-50 dark:bg-yellow-950/50',
-    text: 'text-yellow-700 dark:text-yellow-300',
-    border: 'border-yellow-200 dark:border-yellow-800',
+    bg: 'bg-purple-900 dark:bg-purple-800',
+    text: 'text-white',
+    border: 'border-purple-950 dark:border-purple-500',
   },
   NM: {
     label: 'Not Marked',
     short: 'NM',
-    bg: 'bg-slate-100 dark:bg-slate-800',
-    text: 'text-slate-600 dark:text-slate-300',
-    border: 'border-slate-200 dark:border-slate-700',
+    bg: 'bg-slate-600 dark:bg-slate-700',
+    text: 'text-white',
+    border: 'border-slate-800 dark:border-slate-500',
   },
   CANCELLED: {
     label: 'Cancelled',
     short: 'CX',
-    bg: 'bg-slate-50 dark:bg-slate-900',
-    text: 'text-slate-500 dark:text-slate-400',
-    border: 'border-slate-200 dark:border-slate-800',
+    bg: 'bg-slate-500 dark:bg-slate-800',
+    text: 'text-white dark:text-slate-200',
+    border: 'border-slate-700 dark:border-slate-600',
   },
 };
 
@@ -69,16 +69,16 @@ export const PageHeader: React.FC<{
   subtitle?: string;
   actions?: React.ReactNode;
 }> = ({ title, subtitle, actions }) => (
-  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200 dark:border-slate-800">
-    <div>
-      <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200 dark:border-slate-800 animate-fade-up min-w-0">
+    <div className="min-w-0">
+      <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 break-words">
         {title}
       </h1>
       {subtitle && (
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{subtitle}</p>
+        <p className="mt-1 text-xs sm:text-sm text-slate-600 dark:text-slate-400 break-words">{subtitle}</p>
       )}
     </div>
-    {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
+    {actions && <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">{actions}</div>}
   </div>
 );
 
@@ -98,10 +98,10 @@ export const StatCard: React.FC<{
           : 'text-slate-900 dark:text-slate-100';
 
   return (
-    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
-      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
-      <p className={`mt-1.5 text-2xl font-semibold tabular-nums ${toneText}`}>{value}</p>
-      {hint && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{hint}</p>}
+    <div className="min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 sm:p-4 animate-fade-up animate-card-hover">
+      <p className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">{label}</p>
+      <p className={`mt-1.5 text-xl sm:text-2xl font-semibold tabular-nums ${toneText}`}>{value}</p>
+      {hint && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 truncate">{hint}</p>}
     </div>
   );
 };

@@ -45,6 +45,7 @@ export interface InstitutionSettings {
   leaveCountsAsPresent?: boolean;
   onDutyCountsAsPresent?: boolean;
   maintenanceMode?: boolean;
+  adminMasterKeyHash?: string;
   updatedAt?: unknown;
 }
 
@@ -200,6 +201,8 @@ export interface TimetableSlot {
   subjectName?: string;
   teacherId?: string;
   teacherName?: string;
+  coTeacherIds?: string[];
+  coTeacherNames?: string[];
   slotType: SlotType;
   startTime?: string;
   endTime?: string;
@@ -254,6 +257,7 @@ export interface AttendanceSession {
   subjectName?: string;
   teacherId: string;
   teacherName?: string;
+  coTeacherIds?: string[];
   substituteTeacherId?: string;
   classId: string;
   sectionId: string;
@@ -264,6 +268,7 @@ export interface AttendanceSession {
   lateCount?: number;
   onDutyCount?: number;
   leaveCount?: number;
+  suspendedCount?: number;
   totalStudents?: number;
   submittedAt?: unknown;
   submittedByUid?: string;

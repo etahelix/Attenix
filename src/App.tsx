@@ -8,7 +8,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PortalLayout } from './components/PortalLayout';
 import { LoadingSkeleton } from './components/UI';
-import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { AuthProvider, isEligibleAuthUser, useAuth } from './contexts/AuthContext';
 import { DataProvider, useData } from './contexts/DataContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
@@ -16,6 +16,7 @@ import type { UserRole } from './types/domain';
 
 import {
   AccessDeniedPage,
+  FeaturesPage,
   HelpSupportPage,
   LandingPage,
   MaintenancePage,
@@ -61,6 +62,11 @@ import {
   SubjectWiseAttendancePage,
 } from './pages/shared/AttendanceViewsModule';
 import {
+  OverallAttendanceTablePage,
+  TeacherAttendanceDirectoryPage,
+  TeacherAttendanceTablePage,
+} from './pages/shared/SrecAttendanceTables';
+import {
   MarkAttendancePage,
   TeacherClassesPage,
   TeacherClassStudentsPage,
@@ -96,7 +102,7 @@ const ProtectedPortalRoute: React.FC<{
   allowedRoles: UserRole[];
   children: React.ReactNode;
 }> = ({ allowedRoles, children }) => {
-  const { authReady, firebaseUser, profile, effectiveRole, isRealAdmin, isDemoMode } = useAuth();
+  const { authReady, authUser, profile, effectiveRole, isRealAdmin } = useAuth();
   const { settings } = useData();
 
   if (!authReady) {
@@ -108,8 +114,7 @@ const ProtectedPortalRoute: React.FC<{
   }
 
   const isAuthenticated =
-    (isDemoMode && Boolean(profile)) ||
-    (Boolean(firebaseUser) && Boolean(firebaseUser?.emailVerified) && Boolean(profile));
+    Boolean(authUser) && isEligibleAuthUser(authUser) && Boolean(profile);
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
@@ -119,7 +124,7 @@ const ProtectedPortalRoute: React.FC<{
     return <Navigate to="/403" replace />;
   }
 
-  if (settings.maintenanceMode && !isRealAdmin && !(isDemoMode && profile.role === 'admin')) {
+  if (settings.maintenanceMode && !isRealAdmin) {
     return <Navigate to="/maintenance" replace />;
   }
 
@@ -132,7 +137,7 @@ const ProtectedPortalRoute: React.FC<{
 };
 
 const AuthRequiredStandalone: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { authReady, firebaseUser } = useAuth();
+  const { authReady, authUser } = useAuth();
   if (!authReady) {
     return (
       <div className="p-8 max-w-xl mx-auto">
@@ -140,7 +145,7 @@ const AuthRequiredStandalone: React.FC<{ children: React.ReactNode }> = ({ child
       </div>
     );
   }
-  if (!firebaseUser) {
+  if (!authUser) {
     return <Navigate to="/login" replace />;
   }
   return <>{children}</>;
@@ -171,6 +176,7 @@ export default function App() {
                       </AuthRequiredStandalone>
                     }
                   />
+                  <Route path="/features" element={<FeaturesPage />} />
                   <Route path="/privacy" element={<PrivacyPolicyPage />} />
                   <Route path="/terms" element={<TermsPage />} />
                   <Route path="/help" element={<HelpSupportPage />} />
@@ -436,6 +442,30 @@ export default function App() {
                     }
                   />
                   <Route
+                    path="/admin/attendance/teachers"
+                    element={
+                      <ProtectedPortalRoute allowedRoles={['admin']}>
+                        <TeacherAttendanceDirectoryPage />
+                      </ProtectedPortalRoute>
+                    }
+                  />
+                  <Route
+                    path="/admin/attendance/teacher/:teacherId"
+                    element={
+                      <ProtectedPortalRoute allowedRoles={['admin']}>
+                        <TeacherAttendanceTablePage portal="admin" />
+                      </ProtectedPortalRoute>
+                    }
+                  />
+                  <Route
+                    path="/admin/attendance/overall"
+                    element={
+                      <ProtectedPortalRoute allowedRoles={['admin']}>
+                        <OverallAttendanceTablePage portal="admin" />
+                      </ProtectedPortalRoute>
+                    }
+                  />
+                  <Route
                     path="/admin/corrections"
                     element={
                       <ProtectedPortalRoute allowedRoles={['admin']}>
@@ -609,7 +639,7 @@ export default function App() {
                     path="/teacher/attendance/current"
                     element={
                       <ProtectedPortalRoute allowedRoles={['teacher']}>
-                        <MarkAttendancePage />
+                        <TeacherAttendanceTablePage portal="teacher" />
                       </ProtectedPortalRoute>
                     }
                   />
@@ -698,6 +728,22 @@ export default function App() {
                     element={
                       <ProtectedPortalRoute allowedRoles={['teacher']}>
                         <AbsenteesPage portal="teacher" />
+                      </ProtectedPortalRoute>
+                    }
+                  />
+                  <Route
+                    path="/teacher/attendance/register"
+                    element={
+                      <ProtectedPortalRoute allowedRoles={['teacher']}>
+                        <TeacherAttendanceTablePage portal="teacher" />
+                      </ProtectedPortalRoute>
+                    }
+                  />
+                  <Route
+                    path="/teacher/attendance/overall"
+                    element={
+                      <ProtectedPortalRoute allowedRoles={['teacher']}>
+                        <OverallAttendanceTablePage portal="teacher" />
                       </ProtectedPortalRoute>
                     }
                   />

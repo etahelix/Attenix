@@ -29,17 +29,11 @@ import {
   StatCard,
   STATUS_META,
 } from '../../components/UI';
+import { SrecCampusPhoto, SrecLetterheadBanner } from '../../components/BrandAssets';
 import type { AttendanceStatus, DraftEntry } from '../../types/domain';
 
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const MARK_STATUSES: Exclude<AttendanceStatus, 'NM' | 'L' | 'LV'>[] = ['P', 'A', 'OD', 'Sus'];
-
-const STATUS_BUTTON_CLASSES: Record<'P' | 'A' | 'OD' | 'Sus', string> = {
-  P: 'bg-green-500 hover:bg-green-600 text-black border-slate-800 dark:border-slate-300',
-  A: 'bg-red-500 hover:bg-red-600 text-black border-slate-800 dark:border-slate-300',
-  OD: 'bg-blue-500 hover:bg-blue-600 text-black border-slate-800 dark:border-slate-300',
-  Sus: 'bg-yellow-400 hover:bg-yellow-500 text-black border-slate-800 dark:border-slate-300',
-};
+const MARK_STATUSES: Exclude<AttendanceStatus, 'NM'>[] = ['P', 'A', 'OD', 'Sus'];
 
 function useCurrentTeacher() {
   const { effectiveTeacherId, isRealAdmin, profile } = useAuth();
@@ -69,6 +63,7 @@ export const TeacherDashboardPage: React.FC = () => {
     substitutions,
     notifications,
     announcements,
+    assignments,
   } = useData();
 
   const [now, setNow] = useState(() => new Date());
@@ -87,7 +82,9 @@ export const TeacherDashboardPage: React.FC = () => {
         .filter(
           (s) =>
             s.date === ist.dateStr &&
-            (s.teacherId === teacherId || s.substituteTeacherId === teacherId)
+            (s.teacherId === teacherId ||
+              s.coTeacherIds?.includes(teacherId) ||
+              s.substituteTeacherId === teacherId)
         )
         .sort((a, b) => a.periodNumber - b.periodNumber),
     [sessions, ist.dateStr, teacherId]
@@ -105,7 +102,9 @@ export const TeacherDashboardPage: React.FC = () => {
     () =>
       sessions.filter(
         (s) =>
-          (s.teacherId === teacherId || s.substituteTeacherId === teacherId) &&
+          (s.teacherId === teacherId ||
+            s.coTeacherIds?.includes(teacherId) ||
+            s.substituteTeacherId === teacherId) &&
           (s.submissionStatus === 'pending' || s.submissionStatus === 'draft')
       ),
     [sessions, teacherId]
@@ -114,9 +113,14 @@ export const TeacherDashboardPage: React.FC = () => {
   const mySubmittedToday = myTodaySessions.filter((s) => s.submissionStatus === 'submitted').length;
   const mySubjectsCount = useMemo(() => {
     const set = new Set<string>();
-    timetables.filter((t) => t.teacherId === teacherId && t.subjectId).forEach((t) => set.add(t.subjectId!));
+    timetables
+      .filter((t) => (t.teacherId === teacherId || t.coTeacherIds?.includes(teacherId)) && t.subjectId)
+      .forEach((t) => set.add(t.subjectId!));
+    assignments
+      .filter((a) => a.isActive && a.teacherId === teacherId && a.subjectId)
+      .forEach((a) => set.add(a.subjectId));
     return set.size;
-  }, [timetables, teacherId]);
+  }, [timetables, assignments, teacherId]);
 
   const mySubCount = substitutions.filter(
     (s) => s.substituteTeacherId === teacherId && s.status === 'assigned'
@@ -124,27 +128,51 @@ export const TeacherDashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <SrecLetterheadBanner />
+
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900 grid md:grid-cols-12">
+        <div className="md:col-span-4 min-w-0 h-32 md:h-auto">
+          <SrecCampusPhoto className="w-full h-full object-cover" />
+        </div>
+        <div className="md:col-span-8 min-w-0 p-4 flex flex-col justify-center">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#0F294A] dark:text-blue-400">
+            Sri Ramakrishna Engineering College · Faculty Workspace
+          </p>
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+            Mark period-wise P / A / OD / Sus attendance registers, monitor pending periods, and generate Roll Number reports.
+          </p>
+        </div>
+      </div>
+
       <PageHeader
         title={teacher ? `Faculty Portal · ${teacher.name}` : 'Faculty Portal'}
         subtitle={`${ist.displayDateTime} · ${DAY_NAMES[ist.dayOfWeek] || 'Academic Day'}${
           currentPeriod ? ` · Live Period ${currentPeriod.periodNumber} (${currentPeriod.startTime}–${currentPeriod.endTime})` : ''
         }`}
         actions={
-          activeSession && (
+          <div className="flex flex-wrap items-center gap-2">
             <Link
-              to={`/teacher/attendance/mark/${activeSession.id}`}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#0F294A] px-4 py-2 text-sm font-medium text-white hover:bg-[#173B69] whitespace-nowrap"
+              to="/teacher/attendance/register"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
             >
-              <CheckCircle2 className="w-4 h-4" />
-              Mark Period {activeSession.periodNumber} Attendance
+              Mark Attendance Register
             </Link>
-          )
+            {activeSession && (
+              <Link
+                to={`/teacher/attendance/mark/${activeSession.id}`}
+                className="inline-flex items-center gap-2 rounded-lg bg-[#0F294A] px-4 py-2 text-sm font-medium text-white hover:bg-[#173B69] whitespace-nowrap"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                Mark Period {activeSession.periodNumber} Attendance
+              </Link>
+            )}
+          </div>
         }
       />
 
       {!teacherId && (
         <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 text-sm text-amber-800 dark:text-amber-200">
-          Your user account is not yet linked to a Faculty profile. Ask an administrator in User Management to assign your Teacher ID, or use the Admin Role Preview selector.
+          Your user account is not yet linked to a Faculty profile. Ask your Administrator in User Management to assign your Teacher ID.
         </div>
       )}
 
@@ -196,7 +224,7 @@ export const TeacherDashboardPage: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
+        <div className="lg:col-span-2 min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-semibold">Today&apos;s Teaching Schedule ({ist.dateStr})</h3>
             <Link to="/teacher/schedule" className="text-xs text-[#0F294A] dark:text-blue-400 hover:underline">
@@ -242,9 +270,9 @@ export const TeacherDashboardPage: React.FC = () => {
 
         <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold">Alerts & Announcements</h3>
-            <Link to="/teacher/announcements" className="text-xs text-[#0F294A] dark:text-blue-400 hover:underline">
-              All notices
+            <h3 className="text-sm font-semibold">Institutional Notices</h3>
+            <Link to="/teacher/reports" className="text-xs text-[#0F294A] dark:text-blue-400 hover:underline">
+              Reports
             </Link>
           </div>
           {announcements.slice(0, 3).map((a) => (
@@ -279,14 +307,16 @@ export const TeacherSchedulePage: React.FC = () => {
         .filter(
           (s) =>
             s.date === dateStr &&
-            (s.teacherId === teacherId || s.substituteTeacherId === teacherId)
+            (s.teacherId === teacherId ||
+              s.coTeacherIds?.includes(teacherId) ||
+              s.substituteTeacherId === teacherId)
         )
         .sort((a, b) => a.periodNumber - b.periodNumber),
     [sessions, dateStr, teacherId]
   );
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-5">
       <PageHeader title="Today's Teaching Schedule" subtitle={`Active sessions on ${dateStr}`} />
       {todaySessions.length === 0 ? (
         <EmptyState
@@ -338,10 +368,12 @@ export const TeacherTimetablePage: React.FC = () => {
     .filter((p) => p.isActive && (p.type === 'class' || p.type === 'lab'))
     .sort((a, b) => a.periodNumber - b.periodNumber);
 
-  const mySlots = timetables.filter((t) => t.teacherId === teacherId && t.isActive);
+  const mySlots = timetables.filter(
+    (t) => t.isActive && (t.teacherId === teacherId || t.coTeacherIds?.includes(teacherId))
+  );
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-5">
       <PageHeader title="Weekly Teaching Timetable" subtitle="Monday–Saturday period schedule across sections." />
       {mySlots.length === 0 ? (
         <EmptyState title="No timetable slots assigned" description="Your weekly timetable has not been configured yet." />
@@ -394,20 +426,25 @@ export const TeacherTimetablePage: React.FC = () => {
 
 export const TeacherSubjectsPage: React.FC = () => {
   const { teacherId } = useCurrentTeacher();
-  const { timetables, subjects, records, sessions, holidays, settings } = useData();
+  const { timetables, assignments, subjects, records, sessions, holidays, settings } = useData();
 
   const mySubjectIds = useMemo(() => {
     const set = new Set<string>();
-    timetables.filter((t) => t.teacherId === teacherId && t.subjectId).forEach((t) => set.add(t.subjectId!));
+    timetables
+      .filter((t) => (t.teacherId === teacherId || t.coTeacherIds?.includes(teacherId)) && t.subjectId)
+      .forEach((t) => set.add(t.subjectId!));
+    assignments
+      .filter((a) => a.isActive && a.teacherId === teacherId && a.subjectId)
+      .forEach((a) => set.add(a.subjectId));
     return set;
-  }, [timetables, teacherId]);
+  }, [timetables, assignments, teacherId]);
 
   const mySubjects = subjects.filter((s) => mySubjectIds.has(s.id));
   const sessionsById = useMemo(() => new Map(sessions.map((s) => [s.id, s])), [sessions]);
   const holidaysSet = useMemo(() => buildHolidayDateSet(holidays), [holidays]);
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-5">
       <PageHeader title="Assigned Subjects" subtitle="Subjects mapped to your teaching timetable." />
       {mySubjects.length === 0 ? (
         <EmptyState title="No assigned subjects" description="Assign subjects in the institutional timetable." />
@@ -441,22 +478,27 @@ export const TeacherSubjectsPage: React.FC = () => {
 
 export const TeacherClassesPage: React.FC = () => {
   const { teacherId } = useCurrentTeacher();
-  const { timetables, sections, classes, students } = useData();
+  const { timetables, assignments, sections, classes, students } = useData();
   const [params] = useSearchParams();
   const q = (params.get('q') || '').toLowerCase();
 
   const mySectionIds = useMemo(() => {
     const set = new Set<string>();
-    timetables.filter((t) => t.teacherId === teacherId).forEach((t) => set.add(t.sectionId));
+    timetables
+      .filter((t) => t.teacherId === teacherId || t.coTeacherIds?.includes(teacherId))
+      .forEach((t) => set.add(t.sectionId));
+    assignments
+      .filter((a) => a.isActive && a.teacherId === teacherId)
+      .forEach((a) => set.add(a.sectionId));
     return set;
-  }, [timetables, teacherId]);
+  }, [timetables, assignments, teacherId]);
 
   const mySections = sections.filter(
     (s) => mySectionIds.has(s.id) && (!q || s.name.toLowerCase().includes(q))
   );
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-5">
       <PageHeader title="Assigned Classes & Sections" subtitle="Sections you handle in the current academic term." />
       {mySections.length === 0 ? (
         <EmptyState title="No assigned classes" description="No sections are assigned to your timetable yet." />
@@ -517,7 +559,7 @@ export const TeacherClassStudentsPage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-5">
       <PageHeader
         title={`Class Roster · ${section?.name || id}`}
         subtitle={`${roster.length} students enrolled`}
@@ -608,7 +650,14 @@ export const MarkAttendancePage: React.FC = () => {
   const resolvedSession = useMemo(() => {
     if (sessionId) return sessions.find((s) => s.id === sessionId) || null;
     const myToday = sessions
-      .filter((s) => s.date === dateStr && (isRealAdmin || s.teacherId === teacherId || s.substituteTeacherId === teacherId))
+      .filter(
+        (s) =>
+          s.date === dateStr &&
+          (isRealAdmin ||
+            s.teacherId === teacherId ||
+            s.coTeacherIds?.includes(teacherId) ||
+            s.substituteTeacherId === teacherId)
+      )
       .sort((a, b) => a.periodNumber - b.periodNumber);
     if (currentP) {
       const exact = myToday.find((s) => s.periodNumber === currentP.periodNumber);
@@ -669,6 +718,7 @@ export const MarkAttendancePage: React.FC = () => {
   const authorized =
     isRealAdmin ||
     resolvedSession.teacherId === teacherId ||
+    resolvedSession.coTeacherIds?.includes(teacherId) ||
     resolvedSession.substituteTeacherId === teacherId;
 
   if (!authorized) {
@@ -697,6 +747,13 @@ export const MarkAttendancePage: React.FC = () => {
     }));
   };
 
+  const setStudentRemarks = (studentId: string, remarks: string) => {
+    setEntriesMap((prev) => ({
+      ...prev,
+      [studentId]: { ...(prev[studentId] || { studentId, status: 'NM' }), remarks },
+    }));
+  };
+
   const markAll = (status: 'P' | 'A') => {
     pushUndo(entriesMap);
     setEntriesMap((prev) => {
@@ -722,8 +779,8 @@ export const MarkAttendancePage: React.FC = () => {
       const q = search.toLowerCase();
       if (!stu.name.toLowerCase().includes(q) && !stu.registerNumber.toLowerCase().includes(q)) return false;
     }
-    if (statusFilter === 'absent') return st === 'A';
-    if (statusFilter === 'other') return st === 'OD' || st === 'Sus';
+    if (statusFilter === 'absent') return st === 'A' || st === 'Sus';
+    if (statusFilter === 'other') return st === 'OD';
     if (statusFilter === 'unmarked') return st === 'NM';
     return true;
   });
@@ -761,7 +818,7 @@ export const MarkAttendancePage: React.FC = () => {
       await submitAttendanceTransaction(resolvedSession, list);
       setConfirmOpen(false);
       showToast('Attendance submitted', 'success', `Period ${resolvedSession.periodNumber} register locked and consolidated.`);
-      navigate('/teacher/attendance/submitted');
+      navigate('/teacher/attendance/register');
     } finally {
       setSaving(false);
     }
@@ -771,7 +828,9 @@ export const MarkAttendancePage: React.FC = () => {
   const pSlot = periods.find((p) => p.periodNumber === resolvedSession.periodNumber);
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-4">
+      <SrecLetterheadBanner />
+
       <PageHeader
         title={`Mark Attendance · Period ${resolvedSession.periodNumber}`}
         subtitle={`${resolvedSession.subjectCode ? `${resolvedSession.subjectCode} ` : ''}${resolvedSession.subjectName} · ${secName} · ${resolvedSession.date}${
@@ -808,35 +867,35 @@ export const MarkAttendancePage: React.FC = () => {
       />
 
       {/* Quick Batch Controls & Live Counters */}
-      <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+      <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => markAll('P')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 hover:bg-green-700 px-3 py-1.5 text-xs font-medium text-white"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 px-3.5 py-2 text-xs font-medium text-white"
             >
               <Check className="w-3.5 h-3.5" /> Mark All Present
             </button>
             <button
               type="button"
               onClick={() => markAll('A')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 px-3 py-1.5 text-xs font-medium"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-red-800 hover:bg-red-900 px-3.5 py-2 text-xs font-medium text-white"
             >
               Mark All Absent
             </button>
           </div>
-          <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums font-medium">
-            <span>Total: {roster.length}</span>
-            <span className="text-green-600 dark:text-green-400">P: {stats.P}</span>
-            <span className="text-red-600 dark:text-red-400">A: {stats.A}</span>
-            <span className="text-blue-600 dark:text-blue-400">OD: {stats.OD}</span>
-            <span className="text-yellow-600 dark:text-yellow-400">Sus: {stats.Sus}</span>
-            <span className="text-slate-500">Unmarked: {stats.NM}</span>
+          <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums font-semibold">
+            <span className="px-2 py-1 border border-slate-300 dark:border-slate-700">Total: {roster.length}</span>
+            <span className="px-2 py-1 bg-emerald-800 text-white">P: {stats.P}</span>
+            <span className="px-2 py-1 bg-red-800 text-white">A: {stats.A}</span>
+            <span className="px-2 py-1 bg-blue-800 text-white">OD: {stats.OD}</span>
+            <span className="px-2 py-1 bg-purple-900 text-white">Sus: {stats.Sus}</span>
+            <span className="px-2 py-1 bg-slate-600 text-white">NM: {stats.NM}</span>
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div className="flex flex-col sm:flex-row gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
@@ -852,8 +911,8 @@ export const MarkAttendancePage: React.FC = () => {
               [
                 ['all', 'All'],
                 ['unmarked', `Unmarked (${stats.NM})`],
-                ['absent', `Absent (${stats.A})`],
-                ['other', `OD / Sus (${stats.OD + stats.Sus})`],
+                ['absent', `A / Sus (${stats.A + stats.Sus})`],
+                ['other', `OD (${stats.OD})`],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -876,66 +935,78 @@ export const MarkAttendancePage: React.FC = () => {
       {filteredRoster.length === 0 ? (
         <EmptyState title="No students match filter" description="Clear search or status filter to see the class roster." />
       ) : (
-        <div className="flex justify-center">
-          <div className="w-fit max-w-full rounded-xl border border-slate-600 dark:border-slate-500 bg-white dark:bg-slate-900 shadow-md overflow-hidden">
-            {/* Desktop & Responsive Table */}
-            <div className="overflow-x-auto">
-              <table className="w-auto border-collapse text-left text-sm">
-                <thead className="bg-slate-200/80 dark:bg-slate-800 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  <tr>
-                    <th className="px-4 py-2.5 text-center whitespace-nowrap border-b border-r border-slate-600 dark:border-slate-500">S.No</th>
-                    <th className="px-4 py-2.5 whitespace-nowrap border-b border-r border-slate-600 dark:border-slate-500">Register No</th>
-                    <th className="px-5 py-2.5 whitespace-nowrap border-b border-r border-slate-600 dark:border-slate-500">Student Name</th>
-                    <th className="px-4 py-2.5 text-center whitespace-nowrap border-b border-slate-600 dark:border-slate-500">Attendance</th>
+        <div className="bg-white dark:bg-slate-900 overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse border-2 border-slate-900 dark:border-slate-500">
+            <thead>
+              <tr className="bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-slate-100">
+                <th className="py-1.5 px-2 w-12 border-2 border-slate-900 dark:border-slate-500 font-bold text-center">
+                  S.No
+                </th>
+                <th className="py-1.5 px-2 border-2 border-slate-900 dark:border-slate-500 font-bold">
+                  Roll Number
+                </th>
+                <th className="py-1.5 px-2 border-2 border-slate-900 dark:border-slate-500 font-bold">
+                  Student Name
+                </th>
+                <th className="py-1.5 px-2 border-2 border-slate-900 dark:border-slate-500 font-bold text-center">
+                  Attendance (P / A / OD / Sus)
+                </th>
+                <th className="py-1.5 px-2 border-2 border-slate-900 dark:border-slate-500 font-bold min-w-[140px]">
+                  Remarks
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredRoster.map((stu, idx) => {
+                const entry = entriesMap[stu.id] || { studentId: stu.id, status: 'NM', remarks: '' };
+                return (
+                  <tr key={stu.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
+                    <td className="py-0.5 px-2 tabular-nums text-center font-medium border-2 border-slate-800 dark:border-slate-600">
+                      {idx + 1}
+                    </td>
+                    <td className="py-0.5 px-2 font-mono font-semibold border-2 border-slate-800 dark:border-slate-600 whitespace-nowrap">
+                      {stu.registerNumber}
+                    </td>
+                    <td className="py-0.5 px-2 font-medium border-2 border-slate-800 dark:border-slate-600 whitespace-nowrap">
+                      {stu.name}
+                    </td>
+                    <td className="p-0.5 border-2 border-slate-800 dark:border-slate-600">
+                      <div className="grid grid-cols-4 gap-0.5 min-w-[180px]">
+                        {MARK_STATUSES.map((code) => {
+                          const selected = entry.status === code;
+                          const meta = STATUS_META[code];
+                          return (
+                            <button
+                              key={code}
+                              type="button"
+                              onClick={() => setStudentStatus(stu.id, code)}
+                              title={meta.label}
+                              className={`h-7 px-1.5 border text-[11px] font-bold transition-colors rounded-none ${
+                                selected
+                                  ? `${meta.bg} ${meta.text} border-slate-950 dark:border-white`
+                                  : 'border-slate-400 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                              }`}
+                            >
+                              {code}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </td>
+                    <td className="p-0.5 border-2 border-slate-800 dark:border-slate-600">
+                      <input
+                        type="text"
+                        value={entry.remarks}
+                        onChange={(e) => setStudentRemarks(stu.id, e.target.value)}
+                        placeholder="Note..."
+                        className="w-full rounded-none border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-800 px-1.5 py-0.5 text-xs focus:outline-none focus:border-slate-900"
+                      />
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="[&>tr:last-child>td]:border-b-0">
-                  {filteredRoster.map((stu, idx) => {
-                    const entry = entriesMap[stu.id] || { studentId: stu.id, status: 'NM', remarks: '' };
-                    return (
-                      <tr
-                        key={stu.id}
-                        className="even:bg-slate-50/70 dark:even:bg-slate-800/30 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 transition-colors"
-                      >
-                        <td className="px-4 py-2 text-center text-sm tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap border-b border-r border-slate-600 dark:border-slate-500">
-                          {idx + 1}
-                        </td>
-                        <td className="px-4 py-2 font-mono text-sm whitespace-nowrap border-b border-r border-slate-600 dark:border-slate-500">
-                          {stu.registerNumber}
-                        </td>
-                        <td className="px-5 py-2 text-sm font-medium whitespace-nowrap border-b border-r border-slate-600 dark:border-slate-500">
-                          {stu.name}
-                        </td>
-                        <td className="px-4 py-2 whitespace-nowrap border-b border-slate-600 dark:border-slate-500">
-                          <div className="flex items-center justify-center gap-2">
-                            {MARK_STATUSES.map((code) => {
-                              const selected = entry.status === code;
-                              const meta = STATUS_META[code];
-                              return (
-                                <button
-                                  key={code}
-                                  type="button"
-                                  onClick={() => setStudentStatus(stu.id, code)}
-                                  title={meta.label}
-                                  className={`cursor-pointer min-w-[46px] px-3 py-1.5 rounded-md border text-sm font-bold leading-tight shadow-xs transition-all ${
-                                    selected
-                                      ? `${STATUS_BUTTON_CLASSES[code]} ring-2 ring-black dark:ring-white ring-offset-1 scale-[1.03]`
-                                      : 'bg-white dark:bg-slate-800 text-black dark:text-slate-100 border-slate-800 dark:border-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
-                                  }`}
-                                >
-                                  {code}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
 
@@ -961,7 +1032,11 @@ export const TeacherSessionBucketsPage: React.FC<{
 
   const filtered = useMemo(() => {
     const mine = sessions.filter(
-      (s) => isRealAdmin || s.teacherId === teacherId || s.substituteTeacherId === teacherId
+      (s) =>
+        isRealAdmin ||
+        s.teacherId === teacherId ||
+        s.coTeacherIds?.includes(teacherId) ||
+        s.substituteTeacherId === teacherId
     );
     if (mode === 'upcoming') {
       return mine.filter((s) => s.date >= dateStr && s.submissionStatus === 'pending');
@@ -980,7 +1055,7 @@ export const TeacherSessionBucketsPage: React.FC<{
         : 'Submitted Attendance';
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-5">
       <PageHeader title={title} subtitle={`${filtered.length} session(s) in this queue`} />
       {filtered.length === 0 ? (
         <EmptyState
@@ -1040,7 +1115,7 @@ export const TeacherSubstitutionsPage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-5">
       <PageHeader
         title="Substitute Class Assignments"
         subtitle="Assigned cover classes where you are authorized to submit attendance."

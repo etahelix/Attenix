@@ -199,7 +199,7 @@ export const StudentDashboardPage: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+        <div className="lg:col-span-2 min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold">Subject-wise Breakdown</h3>
             <Link to="/student/attendance/subject" className="text-xs text-[#0F294A] dark:text-blue-400 hover:underline">
@@ -209,7 +209,7 @@ export const StudentDashboardPage: React.FC = () => {
           {subjectCards.length === 0 ? (
             <p className="text-xs text-slate-500">No subjects available.</p>
           ) : (
-            <div className="h-56 w-full">
+            <div className="h-56 w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={subjectCards.map((c) => ({
@@ -228,7 +228,7 @@ export const StudentDashboardPage: React.FC = () => {
           )}
         </div>
 
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+        <div className="min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold">Recent Notices</h3>
             <Link to="/student/notifications" className="text-xs text-[#0F294A] dark:text-blue-400 hover:underline">
@@ -829,15 +829,15 @@ export const StudentCalendarPage: React.FC = () => {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
-          <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-slate-500 mb-2">
+        <div className="lg:col-span-2 min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 sm:p-4">
+          <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center text-[11px] sm:text-xs font-semibold text-slate-500 mb-2">
             {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
               <div key={d} className="py-1">{d}</div>
             ))}
           </div>
-          <div className="grid grid-cols-7 gap-1.5">
+          <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
             {cells.map((dayNum, idx) => {
-              if (!dayNum) return <div key={`empty-${idx}`} className="h-14" />;
+              if (!dayNum) return <div key={`empty-${idx}`} className="h-11 sm:h-14" />;
               const dayStr = `${cursor.year}-${String(cursor.month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
               const recs = myRecords.filter((r) => r.date === dayStr);
               const holiday = holidayByDate.get(dayStr);
@@ -848,7 +848,7 @@ export const StudentCalendarPage: React.FC = () => {
               if (holiday) {
                 bg = 'bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300';
               } else if (recs.length > 0) {
-                const abs = recs.filter((r) => r.status === 'A' || r.status === 'LV').length;
+                const abs = recs.filter((r) => r.status === 'A' || r.status === 'LV' || r.status === 'Sus').length;
                 if (abs === 0) {
                   bg = 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300';
                 } else if (abs === recs.length) {
@@ -865,13 +865,13 @@ export const StudentCalendarPage: React.FC = () => {
                   key={dayStr}
                   type="button"
                   onClick={() => setSelectedDay(dayStr)}
-                  className={`h-14 rounded-lg border p-1.5 flex flex-col justify-between text-left transition-all ${bg} ${
+                  className={`h-11 sm:h-14 min-w-0 rounded-lg border p-1 sm:p-1.5 flex flex-col justify-between text-left transition-all ${bg} ${
                     selectedDay === dayStr ? 'ring-2 ring-[#0F294A]' : ''
                   }`}
                 >
-                  <span className="text-xs font-semibold tabular-nums">{dayNum}</span>
-                  <span className="text-[10px] truncate">
-                    {holiday ? 'Holiday' : recs.length > 0 ? `${recs.length}P` : isNonWorking ? 'Off' : '—'}
+                  <span className="text-[11px] sm:text-xs font-semibold tabular-nums">{dayNum}</span>
+                  <span className="text-[9px] sm:text-[10px] truncate w-full">
+                    {holiday ? 'Hol' : recs.length > 0 ? `${recs.length}P` : isNonWorking ? 'Off' : '—'}
                   </span>
                 </button>
               );
@@ -879,7 +879,7 @@ export const StudentCalendarPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+        <div className="min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-3">
           <div className="flex items-center gap-2 text-sm font-semibold">
             <CalendarIcon className="w-4 h-4 text-[#0F294A] dark:text-blue-400" />
             <span>{selectedDay}</span>
@@ -961,7 +961,7 @@ export const StudentCalculatorPage: React.FC = () => {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+        <div className="min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-4">
           <h3 className="text-sm font-semibold">Input Data & Target</h3>
 
           <div className="flex flex-wrap gap-2">
@@ -1080,7 +1080,7 @@ export const StudentCalculatorPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+        <div className="min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-4">
           <h3 className="text-sm font-semibold">Calculated Result & Projection</h3>
           <div className="grid grid-cols-2 gap-4">
             <StatCard

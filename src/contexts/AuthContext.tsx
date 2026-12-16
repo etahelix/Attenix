@@ -1,24 +1,23 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import type { User } from 'firebase/auth';
-import { onAuthStateChanged } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
 import {
-  auth,
-  completeGoogleRedirect,
-  db,
-  handleFirestoreError,
+  isEligibleAuthUser,
+  isSchemaMissingError,
   logOut,
-  OperationType,
   signInWithCredentials,
-  signInWithGoogle,
-  signInWithGoogleRedirect,
-  testConnection,
-} from '../lib/firebase';
-import { DEMO_USERS } from '../data/demoData';
+  signInWithGoogleOAuth,
+  supabase,
+  testSupabaseConnection,
+  toCamelRow,
+  toSnakeRow,
+} from '../lib/supabase';
 import type { UserProfile, UserRole } from '../types/domain';
 
 const BOOTSTRAP_ADMIN_EMAIL = 'suryanarayananks2007@gmail.com';
-const DEMO_SESSION_KEY = 'smartattend_demo_uid';
+const ALLOWED_STUDENT_DOMAIN = '@srec.ac.in';
+const OAUTH_ROLE_STORAGE_KEY = 'smartattend_oauth_role';
+
+export { isEligibleAuthUser };
 
 export interface PreviewOverride {
   role: UserRole;
@@ -29,11 +28,12 @@ export interface PreviewOverride {
 }
 
 interface AuthContextValue {
-  firebaseUser: User | null;
+  authUser: User | null;
   profile: UserProfile | null;
   authReady: boolean;
+  authError: string;
+  clearAuthError: () => void;
   isRealAdmin: boolean;
-  isDemoMode: boolean;
   canAdminPreview: boolean;
   effectiveRole: UserRole | null;
   effectiveTeacherId: string | undefined;
@@ -42,10 +42,8 @@ interface AuthContextValue {
   effectiveAssignedSectionIds: string[];
   previewOverride: PreviewOverride | null;
   setPreviewOverride: (ov: PreviewOverride | null) => void;
-  loginWithGoogle: () => Promise<void>;
-  loginWithGoogleRedirect: () => Promise<void>;
+  loginWithGoogle: (expectedRole?: UserRole) => Promise<{ url?: string; inIframe: boolean }>;
   loginWithEmail: (email: string, password: string) => Promise<void>;
-  loginAsDemoUser: (demoUid: string) => void;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -53,156 +51,386 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [authUser, setAuthUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [authError, setAuthError] = useState('');
   const [isRealAdmin, setIsRealAdmin] = useState(false);
-  const [isDemoMode, setIsDemoMode] = useState(false);
   const [previewOverride, setPreviewOverride] = useState<PreviewOverride | null>(null);
 
   useEffect(() => {
-    void testConnection();
+    void testSupabaseConnection();
   }, []);
 
-  const syncUserRecord = async (fbUser: User) => {
-    const email = (fbUser.email || '').toLowerCase();
-    const isBootstrapAdmin = email === BOOTSTRAP_ADMIN_EMAIL && fbUser.emailVerified;
+  const clearAuthError = useCallback(() => setAuthError(''), []);
+
+  const syncUserRecord = useCallback(async (user: User) => {
+    const email = (user.email || '').toLowerCase().trim();
+    const isPasswordProvider = user.app_metadata?.provider === 'email';
+    const isBootstrapAdmin = email === BOOTSTRAP_ADMIN_EMAIL && isEligibleAuthUser(user);
+
+    const oauthIntent =
+      typeof window !== 'undefined' ? window.localStorage.getItem(OAUTH_ROLE_STORAGE_KEY) : null;
+    const onStudentRoute =
+      typeof window !== 'undefined' && window.location.pathname.startsWith('/login/student');
 
     let adminExists = false;
+    let schemaMissing = false;
+
     try {
-      const adminSnap = await getDoc(doc(db, 'admins', fbUser.uid));
-      adminExists = adminSnap.exists();
+      const { data: adminRow, error: adminErr } = await supabase
+        .from('admins')
+        .select('uid')
+        .eq('uid', user.id)
+        .maybeSingle();
+      if (adminErr) {
+        if (isSchemaMissingError(adminErr)) schemaMissing = true;
+      } else {
+        adminExists = Boolean(adminRow);
+      }
     } catch {
       adminExists = false;
     }
 
     const adminFlag = isBootstrapAdmin || adminExists;
+
+    // Enforce @srec.ac.in for non-admin Google student logins before creating profile
+    if (
+      !adminFlag &&
+      !isPasswordProvider &&
+      (oauthIntent === 'student' || onStudentRoute) &&
+      !email.endsWith(ALLOWED_STUDENT_DOMAIN)
+    ) {
+      if (typeof window !== 'undefined') {
+        window.localStorage.removeItem(OAUTH_ROLE_STORAGE_KEY);
+      }
+      await logOut();
+      setAuthUser(null);
+      setProfile(null);
+      setIsRealAdmin(false);
+      setAuthError(
+        `Student sign-in requires an official ${ALLOWED_STUDENT_DOMAIN} Google account. You signed in with ${email}.`
+      );
+      return;
+    }
+
     setIsRealAdmin(adminFlag);
 
-    if (isBootstrapAdmin && !adminExists) {
+    if (isBootstrapAdmin && !adminExists && !schemaMissing) {
       try {
-        await setDoc(doc(db, 'admins', fbUser.uid), {
-          uid: fbUser.uid,
-          email: fbUser.email || BOOTSTRAP_ADMIN_EMAIL,
-          displayName: fbUser.displayName || 'Institution Administrator',
-          createdAt: serverTimestamp(),
-        });
+        await supabase.from('admins').upsert(
+          {
+            uid: user.id,
+            email: user.email || BOOTSTRAP_ADMIN_EMAIL,
+            display_name:
+              (user.user_metadata?.full_name as string | undefined) || 'Institution Administrator',
+          },
+          { onConflict: 'uid' }
+        );
       } catch (err) {
-        console.warn('Admin bootstrap record note:', err);
+        console.warn('Admin bootstrap upsert note:', err);
       }
     }
 
-    const userRef = doc(db, 'users', fbUser.uid);
-    try {
-      const snap = await getDoc(userRef);
-      if (snap.exists()) {
-        const data = snap.data() as UserProfile;
-        if (adminFlag && data.role !== 'admin') {
-          await setDoc(
-            userRef,
-            { ...data, role: 'admin', isActive: true, updatedAt: serverTimestamp() },
-            { merge: true }
-          );
-          setProfile({ ...data, role: 'admin', isActive: true });
-        } else {
-          setProfile(data);
-        }
-      } else {
-        const initialProfile: UserProfile = {
-          uid: fbUser.uid,
-          email: fbUser.email || '',
-          displayName: fbUser.displayName || fbUser.email?.split('@')[0] || 'User',
-          role: adminFlag ? 'admin' : 'student',
+    const buildFallbackProfile = (): UserProfile => {
+      const metaTeacherId = user.user_metadata?.teacher_id as string | undefined;
+      const metaEmployeeId = user.user_metadata?.employee_id as string | undefined;
+      const displayNameMeta = (user.user_metadata?.full_name as string | undefined) || '';
+
+      if (adminFlag) {
+        return {
+          uid: user.id,
+          email: user.email || '',
+          displayName: displayNameMeta || email.split('@')[0] || 'Administrator',
+          role: 'admin',
           isActive: true,
           theme: 'light',
           language: 'en-IN',
           notificationsEnabled: true,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
         };
-        await setDoc(userRef, initialProfile);
-        setProfile(initialProfile);
       }
-    } catch (error) {
-      handleFirestoreError(error, OperationType.GET, `users/${fbUser.uid}`);
-    }
-  };
 
-  useEffect(() => {
-    void completeGoogleRedirect().catch((err) => {
-      console.warn('Google redirect check note:', err);
-    });
-    const unsub = onAuthStateChanged(auth, async (fbUser) => {
-      setFirebaseUser(fbUser);
-      if (fbUser && fbUser.emailVerified) {
-        sessionStorage.removeItem(DEMO_SESSION_KEY);
-        setIsDemoMode(false);
-        await syncUserRecord(fbUser);
-      } else {
-        const savedDemoUid = sessionStorage.getItem(DEMO_SESSION_KEY);
-        const demoUser = savedDemoUid ? DEMO_USERS.find((u) => u.uid === savedDemoUid) : null;
-        if (demoUser) {
-          setIsDemoMode(true);
-          setIsRealAdmin(false);
-          setProfile(demoUser);
-        } else {
-          setIsDemoMode(false);
+      if (isPasswordProvider) {
+        return {
+          uid: user.id,
+          email: user.email || '',
+          displayName: displayNameMeta || email.split('@')[0] || 'Faculty Member',
+          role: 'teacher',
+          ...(metaTeacherId ? { teacherId: metaTeacherId } : {}),
+          ...(metaEmployeeId ? { employeeId: metaEmployeeId } : {}),
+          assignedSectionIds: [],
+          isActive: true,
+          theme: 'light',
+          language: 'en-IN',
+          notificationsEnabled: true,
+        };
+      }
+
+      return {
+        uid: user.id,
+        email: user.email || '',
+        displayName: displayNameMeta || email.split('@')[0] || 'Student',
+        role: 'student',
+        isActive: true,
+        theme: 'light',
+        language: 'en-IN',
+        notificationsEnabled: true,
+      };
+    };
+
+    if (schemaMissing) {
+      if (typeof window !== 'undefined') {
+        window.localStorage.removeItem(OAUTH_ROLE_STORAGE_KEY);
+      }
+      const fb = buildFallbackProfile();
+      if (!adminFlag && !isPasswordProvider && fb.role === 'student' && !email.endsWith(ALLOWED_STUDENT_DOMAIN)) {
+        await logOut();
+        setAuthUser(null);
+        setProfile(null);
+        setAuthError(
+          `Student sign-in is restricted to official ${ALLOWED_STUDENT_DOMAIN} Google accounts.`
+        );
+        return;
+      }
+      setProfile(fb);
+      return;
+    }
+
+    try {
+      const { data: userRow, error: userErr } = await supabase
+        .from('users')
+        .select('*')
+        .eq('uid', user.id)
+        .maybeSingle();
+
+      if (userErr) {
+        if (isSchemaMissingError(userErr)) {
+          setProfile(buildFallbackProfile());
+          return;
+        }
+        throw userErr;
+      }
+
+      if (userRow) {
+        const existing = toCamelRow<UserProfile>(userRow as Record<string, unknown>);
+        if (
+          !adminFlag &&
+          !isPasswordProvider &&
+          existing.role === 'student' &&
+          !email.endsWith(ALLOWED_STUDENT_DOMAIN)
+        ) {
+          if (typeof window !== 'undefined') {
+            window.localStorage.removeItem(OAUTH_ROLE_STORAGE_KEY);
+          }
+          await logOut();
+          setAuthUser(null);
           setProfile(null);
           setIsRealAdmin(false);
-          setPreviewOverride(null);
+          setAuthError(
+            `Student sign-in is restricted to official ${ALLOWED_STUDENT_DOMAIN} Google accounts.`
+          );
+          return;
+        }
+
+        if (adminFlag && existing.role !== 'admin') {
+          await supabase
+            .from('users')
+            .update({ role: 'admin', is_active: true, updated_at: new Date().toISOString() })
+            .eq('uid', user.id);
+          setProfile({ ...existing, role: 'admin', isActive: true });
+        } else {
+          setProfile(existing);
+        }
+      } else {
+        const candidate = buildFallbackProfile();
+        if (
+          !adminFlag &&
+          !isPasswordProvider &&
+          candidate.role === 'student' &&
+          !email.endsWith(ALLOWED_STUDENT_DOMAIN)
+        ) {
+          if (typeof window !== 'undefined') {
+            window.localStorage.removeItem(OAUTH_ROLE_STORAGE_KEY);
+          }
+          await logOut();
+          setAuthUser(null);
+          setProfile(null);
+          setIsRealAdmin(false);
+          setAuthError(
+            `Student sign-in is restricted to official ${ALLOWED_STUDENT_DOMAIN} Google accounts.`
+          );
+          return;
+        }
+
+        const nowIso = new Date().toISOString();
+        const { error: upsertErr } = await supabase.from('users').upsert(
+          toSnakeRow({
+            ...candidate,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          }),
+          { onConflict: 'uid' }
+        );
+        if (upsertErr && !isSchemaMissingError(upsertErr)) {
+          console.warn('User profile insert note:', upsertErr);
+        }
+        setProfile(candidate);
+      }
+
+      if (typeof window !== 'undefined') {
+        window.localStorage.removeItem(OAUTH_ROLE_STORAGE_KEY);
+      }
+
+      // If student logged in with @srec.ac.in Google and profile isn't linked yet, check live Supabase students table
+      const resolvedNow = (userRow ? toCamelRow<UserProfile>(userRow as Record<string, unknown>) : null);
+      if (!adminFlag && !isPasswordProvider && email.endsWith(ALLOWED_STUDENT_DOMAIN) && (!resolvedNow || !resolvedNow.studentId)) {
+        try {
+          const emailLocal = email.split('@')[0] || '';
+          const { data: liveStudent } = await supabase
+            .from('students')
+            .select('id, register_number, name, department_id, section_id')
+            .or(`email.ilike.${email},register_number.ilike.${emailLocal}`)
+            .limit(1)
+            .maybeSingle();
+          if (liveStudent) {
+            const linked = liveStudent as {
+              id: string;
+              register_number: string;
+              name: string;
+              department_id: string;
+              section_id: string;
+            };
+            await supabase
+              .from('users')
+              .update({
+                student_id: linked.id,
+                register_number: linked.register_number,
+                department_id: linked.department_id,
+                section_id: linked.section_id,
+                display_name: linked.name,
+                updated_at: new Date().toISOString(),
+              })
+              .eq('uid', user.id);
+            setProfile((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    studentId: linked.id,
+                    registerNumber: linked.register_number,
+                    departmentId: linked.department_id,
+                    sectionId: linked.section_id,
+                    displayName: linked.name,
+                  }
+                : prev
+            );
+          }
+        } catch {
+          // Non-fatal if students table isn't seeded yet
         }
       }
-      setAuthReady(true);
-    });
-    return unsub;
+    } catch (err) {
+      console.error('Failed to sync Supabase user profile:', err);
+      setProfile(buildFallbackProfile());
+    }
   }, []);
 
-  const loginWithGoogle = async () => {
-    sessionStorage.removeItem(DEMO_SESSION_KEY);
-    setIsDemoMode(false);
-    await signInWithGoogle();
-  };
+  useEffect(() => {
+    let active = true;
 
-  const loginWithGoogleRedirect = async () => {
-    sessionStorage.removeItem(DEMO_SESSION_KEY);
-    setIsDemoMode(false);
-    await signInWithGoogleRedirect();
+    const initSession = async () => {
+      try {
+        if (typeof window !== 'undefined') {
+          const searchParams = new URLSearchParams(window.location.search);
+          const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+          const oauthErr =
+            searchParams.get('error_description') ||
+            hashParams.get('error_description') ||
+            searchParams.get('error') ||
+            hashParams.get('error');
+          if (oauthErr) {
+            setAuthError(oauthErr.replace(/\+/g, ' '));
+          }
+        }
+
+        const { data } = await supabase.auth.getSession();
+        const sessionUser = data.session?.user ?? null;
+        if (!active) return;
+        setAuthUser(sessionUser);
+        if (isEligibleAuthUser(sessionUser) && sessionUser) {
+          await syncUserRecord(sessionUser);
+        } else {
+          setProfile(null);
+          setIsRealAdmin(false);
+        }
+      } catch (err) {
+        console.warn('Supabase session init warning:', err);
+      } finally {
+        if (active) setAuthReady(true);
+      }
+    };
+
+    void initSession();
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      const nextUser = session?.user ?? null;
+      setAuthUser(nextUser);
+      if (isEligibleAuthUser(nextUser) && nextUser) {
+        void syncUserRecord(nextUser).finally(() => {
+          if (active) setAuthReady(true);
+        });
+      } else {
+        setProfile(null);
+        setIsRealAdmin(false);
+        setPreviewOverride(null);
+        if (active) setAuthReady(true);
+      }
+    });
+
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [syncUserRecord]);
+
+  const loginWithGoogle = async (expectedRole?: UserRole) => {
+    setAuthError('');
+    if (typeof window !== 'undefined') {
+      if (expectedRole) {
+        window.localStorage.setItem(OAUTH_ROLE_STORAGE_KEY, expectedRole);
+      } else {
+        window.localStorage.removeItem(OAUTH_ROLE_STORAGE_KEY);
+      }
+    }
+    const redirectPath = expectedRole ? `/login/${expectedRole}` : '/login';
+    return signInWithGoogleOAuth(redirectPath);
   };
 
   const loginWithEmail = async (email: string, password: string) => {
-    sessionStorage.removeItem(DEMO_SESSION_KEY);
-    setIsDemoMode(false);
+    setAuthError('');
     await signInWithCredentials(email, password);
   };
 
-  const loginAsDemoUser = (demoUid: string) => {
-    const demoUser = DEMO_USERS.find((u) => u.uid === demoUid);
-    if (!demoUser) return;
-    sessionStorage.setItem(DEMO_SESSION_KEY, demoUser.uid);
-    setPreviewOverride(null);
-    setIsRealAdmin(false);
-    setIsDemoMode(true);
-    setProfile(demoUser);
-    setAuthReady(true);
-  };
-
   const logout = async () => {
-    sessionStorage.removeItem(DEMO_SESSION_KEY);
-    setIsDemoMode(false);
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(OAUTH_ROLE_STORAGE_KEY);
+    }
     setPreviewOverride(null);
     setProfile(null);
-    if (firebaseUser) {
-      await logOut();
-    }
+    setIsRealAdmin(false);
+    setAuthUser(null);
+    setAuthError('');
+    await logOut();
   };
 
   const refreshProfile = async () => {
-    if (firebaseUser && firebaseUser.emailVerified) {
-      await syncUserRecord(firebaseUser);
+    const { data } = await supabase.auth.getUser();
+    const user = data.user ?? authUser;
+    if (isEligibleAuthUser(user) && user) {
+      await syncUserRecord(user);
     }
   };
 
-  const canAdminPreview = isRealAdmin || (isDemoMode && profile?.role === 'admin');
+  const canAdminPreview = isRealAdmin;
 
   const effectiveRole: UserRole | null =
     canAdminPreview && previewOverride ? previewOverride.role : profile?.role ?? null;
@@ -230,11 +458,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   return (
     <AuthContext.Provider
       value={{
-        firebaseUser,
+        authUser,
         profile,
         authReady,
+        authError,
+        clearAuthError,
         isRealAdmin,
-        isDemoMode,
         canAdminPreview,
         effectiveRole,
         effectiveTeacherId,
@@ -244,9 +473,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         previewOverride,
         setPreviewOverride,
         loginWithGoogle,
-        loginWithGoogleRedirect,
         loginWithEmail,
-        loginAsDemoUser,
         logout,
         refreshProfile,
       }}

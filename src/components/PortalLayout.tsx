@@ -27,6 +27,7 @@ import {
   Settings,
   ShieldCheck,
   Sun,
+  Table2,
   User,
   UserCheck,
   Users,
@@ -36,6 +37,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { OfflineIndicator, PWAInstallButton } from './PWAComponents';
+import { EtaHelixLogo, SrecLogo } from './BrandAssets';
 import type { UserRole } from '../types/domain';
 
 interface NavItem {
@@ -54,6 +56,8 @@ const ADMIN_NAV: NavItem[] = [
   { label: 'Academic Management', to: '/admin/academic-years', icon: CalendarDays },
   { label: 'Timetable', to: '/admin/timetable', icon: Calendar },
   { label: 'Attendance', to: '/admin/attendance', icon: ClipboardCheck },
+  { label: 'Teacher Registers', to: '/admin/attendance/teachers', icon: UserCheck },
+  { label: 'Overall Attendance', to: '/admin/attendance/overall', icon: Table2 },
   { label: 'Leave and On Duty', to: '/admin/leave', icon: FileCheck2 },
   { label: 'Corrections', to: '/admin/corrections', icon: CheckSquare },
   { label: 'Reports', to: '/admin/reports', icon: FileBarChart2 },
@@ -66,7 +70,7 @@ const ADMIN_NAV: NavItem[] = [
 const TEACHER_NAV: NavItem[] = [
   { label: 'Dashboard', to: '/teacher/dashboard', icon: LayoutDashboard },
   { label: "Today's Schedule", to: '/teacher/schedule', icon: Clock },
-  { label: 'Mark Attendance', to: '/teacher/attendance/current', icon: ClipboardCheck },
+  { label: 'Mark Attendance', to: '/teacher/attendance/register', icon: ClipboardCheck },
   { label: 'My Classes', to: '/teacher/classes', icon: Layers },
   { label: 'Timetable', to: '/teacher/timetable', icon: Calendar },
   { label: 'Pending Attendance', to: '/teacher/attendance/pending', icon: FileWarning },
@@ -97,7 +101,6 @@ export const PortalLayout: React.FC<{ children: React.ReactNode }> = ({ children
   const {
     profile,
     canAdminPreview,
-    isDemoMode,
     effectiveRole,
     previewOverride,
     setPreviewOverride,
@@ -150,25 +153,25 @@ export const PortalLayout: React.FC<{ children: React.ReactNode }> = ({ children
   const mobileBottomItems = navItems.slice(0, 4);
 
   return (
-    <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen w-full overflow-x-clip flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       {/* Desktop Sidebar */}
       <aside
         className={`hidden lg:flex flex-col border-r border-slate-200 dark:border-slate-800 bg-[#0F294A] text-white transition-all duration-150 shrink-0 no-print ${
           collapsed ? 'w-[72px]' : 'w-64'
         }`}
       >
-        <div className="h-16 flex items-center justify-between px-4 border-b border-white/10">
+        <div className="h-20 flex items-center justify-between px-3.5 border-b border-white/10">
           <Link to={`/${role}/dashboard`} className="flex items-center gap-2.5 min-w-0">
-            <img
-              src="/src/assets/images/institution_emblem_1797396224220.jpg"
-              alt="SmartAttend emblem"
-              className="w-8 h-8 rounded object-cover bg-white shrink-0"
-              referrerPolicy="no-referrer"
-            />
+            <EtaHelixLogo className="w-12 h-12 rounded-lg object-contain bg-white p-0.5 shrink-0" />
             {!collapsed && (
-              <span className="font-display text-base font-semibold tracking-tight whitespace-nowrap truncate">
-                SmartAttend
-              </span>
+              <div className="min-w-0">
+                <span className="font-display text-sm font-bold tracking-[0.16em] whitespace-nowrap block truncate">
+                  A T T E N I X
+                </span>
+                <span className="text-[10px] text-slate-300 whitespace-nowrap block truncate">
+                  Eta Helix · SREC
+                </span>
+              </div>
             )}
           </Link>
           <button
@@ -206,13 +209,15 @@ export const PortalLayout: React.FC<{ children: React.ReactNode }> = ({ children
         </nav>
 
         <div className="p-2.5 border-t border-white/10 space-y-1">
-          <Link
-            to={`/${role === 'admin' ? 'help' : `${role}/help`}`}
-            className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-white/10 hover:text-white whitespace-nowrap"
-          >
-            <HelpCircle className="w-4 h-4 shrink-0" />
-            {!collapsed && <span>Help & Support</span>}
-          </Link>
+          {role !== 'teacher' && (
+            <Link
+              to={`/${role === 'admin' ? 'help' : `${role}/help`}`}
+              className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-white/10 hover:text-white whitespace-nowrap"
+            >
+              <HelpCircle className="w-4 h-4 shrink-0" />
+              {!collapsed && <span>Help &amp; Support</span>}
+            </Link>
+          )}
           <button
             type="button"
             onClick={handleLogout}
@@ -229,8 +234,12 @@ export const PortalLayout: React.FC<{ children: React.ReactNode }> = ({ children
         <div className="fixed inset-0 z-50 lg:hidden flex no-print">
           <div className="fixed inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
           <aside className="relative z-10 w-72 max-w-[85vw] bg-[#0F294A] text-white flex flex-col h-full">
-            <div className="h-16 flex items-center justify-between px-4 border-b border-white/10">
-              <span className="font-display text-base font-semibold">SmartAttend</span>
+            <div className="h-20 flex items-center justify-between px-4 border-b border-white/10">
+              <div className="flex items-center gap-2.5">
+                <EtaHelixLogo className="w-11 h-11 rounded-lg bg-white object-contain p-0.5" />
+                <SrecLogo className="w-11 h-11 rounded-lg bg-white object-contain p-0.5" />
+                <span className="font-display text-sm font-bold tracking-[0.14em]">A T T E N I X</span>
+              </div>
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
@@ -274,20 +283,24 @@ export const PortalLayout: React.FC<{ children: React.ReactNode }> = ({ children
       )}
 
       {/* Main Column */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 w-full">
         {/* Top Bar */}
-        <header className="h-16 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-30 no-print">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="h-16 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 sm:px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-30 no-print">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open menu"
-              className="lg:hidden p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+              className="lg:hidden min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 shrink-0"
             >
               <Menu className="w-4 h-4" />
             </button>
-            <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 truncate">
-              <span className="font-medium text-slate-700 dark:text-slate-200 truncate max-w-[180px]">
+            <span className="sm:hidden font-display text-xs font-bold tracking-[0.14em] text-[#0F294A] dark:text-white truncate">
+              A T T E N I X
+            </span>
+            <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 min-w-0 flex-1 overflow-hidden">
+              <SrecLogo className="w-8 h-8 rounded-md object-contain shrink-0 border border-slate-200 dark:border-slate-700 p-0.5" />
+              <span className="font-medium text-slate-700 dark:text-slate-200 truncate max-w-[200px]">
                 {settings.institutionName}
               </span>
               {breadcrumbs.map((bc) => (
@@ -304,7 +317,7 @@ export const PortalLayout: React.FC<{ children: React.ReactNode }> = ({ children
             </nav>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <form onSubmit={handleSearchSubmit} className="hidden md:flex items-center relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
               <input
@@ -364,7 +377,9 @@ export const PortalLayout: React.FC<{ children: React.ReactNode }> = ({ children
               </div>
             )}
 
-            <PWAInstallButton compact />
+            <span className="hidden sm:inline-flex">
+              <PWAInstallButton compact />
+            </span>
 
             <button
               type="button"
@@ -393,7 +408,7 @@ export const PortalLayout: React.FC<{ children: React.ReactNode }> = ({ children
                 )}
               </button>
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl p-3 z-40">
+                <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-auto sm:mt-2 w-[calc(100vw-1.5rem)] sm:w-80 max-w-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl p-3 z-40">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                     <span className="text-xs font-semibold">Notifications ({unreadCount} unread)</span>
                     <Link
@@ -479,23 +494,11 @@ export const PortalLayout: React.FC<{ children: React.ReactNode }> = ({ children
           </div>
         </header>
 
-        {isDemoMode && (
-          <div className="bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800 px-4 lg:px-6 py-2 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2 no-print">
-            <span>
-              <strong>Demo Mode Active:</strong> Signed in as {profile?.displayName}. Changes stay in this browser session.
-            </span>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="font-semibold underline hover:opacity-80"
-            >
-              Exit Demo &amp; Sign In
-            </button>
-          </div>
-        )}
-
         {/* Page Content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto">
+        <main
+          key={location.pathname}
+          className="flex-1 min-w-0 w-full overflow-x-hidden p-3 sm:p-6 lg:p-8 pb-20 lg:pb-8 max-w-[1440px] mx-auto animate-page-enter"
+        >
           {children}
         </main>
 

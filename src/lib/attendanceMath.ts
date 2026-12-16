@@ -14,6 +14,7 @@ export interface AttendanceSummary {
   late: number;
   onDuty: number;
   leave: number;
+  suspended: number;
   notMarked: number;
   percentage: number;
   provisional: boolean;
@@ -132,6 +133,7 @@ export function computeAttendanceSummary(
   let late = 0;
   let onDuty = 0;
   let leave = 0;
+  let suspended = 0;
   let notMarked = 0;
 
   for (const rec of records) {
@@ -171,6 +173,7 @@ export function computeAttendanceSummary(
         missed += 1;
       }
     } else if (rec.status === 'Sus') {
+      suspended += 1;
       missed += 1;
     }
   }
@@ -183,6 +186,7 @@ export function computeAttendanceSummary(
     late,
     onDuty,
     leave,
+    suspended,
     notMarked,
     percentage,
     provisional: notMarked > 0 || conducted === 0,

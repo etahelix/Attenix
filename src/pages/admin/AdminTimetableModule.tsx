@@ -150,7 +150,7 @@ export const AdminTimetableViewPage: React.FC<{ editorMode?: boolean }> = ({ edi
 
       {editorMode && (
         <div className="grid lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+          <div className="lg:col-span-4 min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
             <h2 className="text-sm font-semibold">Assign Slot or Drag Palette</h2>
             <form onSubmit={handleManualAssign} className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
@@ -206,7 +206,7 @@ export const AdminTimetableViewPage: React.FC<{ editorMode?: boolean }> = ({ edi
             </div>
           </div>
 
-          <div className="lg:col-span-8 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
+          <div className="lg:col-span-8 min-w-0 w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
             <TimetableGrid
               activeDays={activeDays}
               periodNumbers={periodNumbers}

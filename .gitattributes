@@ -1,0 +1,4 @@
+*.ts linguist-language=JavaScript
+*.tsx linguist-language=JavaScript
+src/**/*.ts linguist-language=JavaScript
+src/**/*.tsx linguist-language=JavaScript

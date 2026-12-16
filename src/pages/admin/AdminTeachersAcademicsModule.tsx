@@ -113,7 +113,13 @@ export const AdminTeacherListPage: React.FC = () => {
                       {t.isActive ? 'Active' : 'Inactive'}
                     </button>
                   </td>
-                  <td className="py-3 px-4 text-right whitespace-nowrap space-x-2">
+                  <td className="py-3 px-4 text-right whitespace-nowrap space-x-3">
+                    <Link
+                      to={`/admin/attendance/teacher/${t.id}`}
+                      className="inline-flex items-center gap-1 font-medium text-[#0F294A] dark:text-blue-400 hover:underline"
+                    >
+                      Attendance Table
+                    </Link>
                     <Link to={`/admin/teachers/${t.id}/edit`} className="inline-flex items-center gap-1 hover:underline">
                       <Edit3 className="w-3.5 h-3.5" />
                       Edit
@@ -336,9 +342,17 @@ export const AdminTeacherProfilePage: React.FC = () => {
         title={teacher.name}
         subtitle={`Employee ID: ${teacher.employeeId} · ${departments.find((d) => d.id === teacher.departmentId)?.name || ''} · ${teacher.designation || 'Faculty'}`}
         actions={
-          <Link to={`/admin/teachers/${teacher.id}/edit`} className="rounded-lg bg-[#0F294A] px-4 py-2 text-xs font-medium text-white">
-            Edit Faculty
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={`/admin/attendance/teacher/${teacher.id}`}
+              className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              Open Attendance Table
+            </Link>
+            <Link to={`/admin/teachers/${teacher.id}/edit`} className="rounded-lg bg-[#0F294A] px-4 py-2 text-xs font-medium text-white">
+              Edit Faculty
+            </Link>
+          </div>
         }
       />
 

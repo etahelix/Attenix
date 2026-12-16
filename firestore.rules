@@ -286,7 +286,7 @@ service cloud.firestore {
           'id', 'date', 'periodNumber', 'subjectId', 'subjectCode', 'subjectName',
           'teacherId', 'teacherName', 'substituteTeacherId', 'classId', 'sectionId',
           'departmentId', 'submissionStatus', 'presentCount', 'absentCount',
-          'lateCount', 'onDutyCount', 'leaveCount', 'totalStudents',
+          'lateCount', 'onDutyCount', 'leaveCount', 'suspendedCount', 'totalStudents',
           'submittedAt', 'submittedByUid', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
@@ -315,7 +315,7 @@ service cloud.firestore {
         && isValidId(data.teacherId)
         && isValidId(data.sectionId)
         && isValidId(data.studentId)
-        && (data.status in ['P', 'A', 'L', 'OD', 'LV', 'NM'])
+        && (data.status in ['P', 'A', 'L', 'OD', 'LV', 'Sus', 'NM'])
         && (!('remarks' in data) || isStr(data.remarks, 300))
         && isValidId(data.recordedByUid);
     }
@@ -347,7 +347,7 @@ service cloud.firestore {
         && isValidId(data.studentUid)
         && isValidId(data.sessionId)
         && isValidId(data.teacherId)
-        && (data.currentStatus in ['P', 'A', 'L', 'OD', 'LV', 'NM'])
+        && (data.currentStatus in ['P', 'A', 'L', 'OD', 'LV', 'Sus', 'NM'])
         && (data.requestedStatus in ['P', 'A', 'L', 'OD', 'LV'])
         && isReqStr(data.reason, 500)
         && (data.status in ['pending', 'approved', 'rejected']);
@@ -654,7 +654,7 @@ service cloud.firestore {
           && existing().periodNumber == incoming().periodNumber
           && existing().submissionStatus != 'cancelled'
           && isAssignedSection(existing().sectionId)
-          && incoming().diff(existing()).affectedKeys().hasOnly(['submissionStatus', 'presentCount', 'absentCount', 'lateCount', 'onDutyCount', 'leaveCount', 'totalStudents', 'submittedAt', 'submittedByUid', 'updatedAt']))
+          && incoming().diff(existing()).affectedKeys().hasOnly(['submissionStatus', 'presentCount', 'absentCount', 'lateCount', 'onDutyCount', 'leaveCount', 'suspendedCount', 'totalStudents', 'submittedAt', 'submittedByUid', 'updatedAt']))
       );
       allow delete: if isAdmin() && isValidId(sessionId);
     }

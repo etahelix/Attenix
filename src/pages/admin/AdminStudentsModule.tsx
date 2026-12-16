@@ -612,7 +612,7 @@ export const AdminBulkImportPage: React.FC = () => {
       />
 
       <div className="grid lg:grid-cols-2 gap-6">
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+        <div className="min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-4">
           <h2 className="text-sm font-semibold">1. Upload File (Excel, CSV, Word, PDF)</h2>
           <label className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 dark:border-slate-700 p-6 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40">
             <Upload className="w-6 h-6 text-[#0F294A] dark:text-blue-400" />
