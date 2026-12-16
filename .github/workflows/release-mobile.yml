@@ -43,9 +43,14 @@ jobs:
 
       - name: Prepare downloadable artifacts
         run: |
-          mkdir -p release-assets
+          mkdir -p release-assets cpanel-stage/downloads cpanel-stage/supabase
+          cp -r dist/. cpanel-stage/
           cp dist.zip release-assets/attenix-godaddy-dist.zip
           cp android/app/build/outputs/apk/debug/app-debug.apk release-assets/attenix-srec-android.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk cpanel-stage/downloads/attenix-srec-android.apk
+          cp dist.zip cpanel-stage/downloads/attenix-godaddy-dist.zip
+          cp supabase/*.sql cpanel-stage/supabase/
+          (cd cpanel-stage && zip -r ../release-assets/attenix-cpanel-all-in-one.zip .)
           if [ -f android/app/build/outputs/apk/release/app-release-unsigned.apk ]; then
             cp android/app/build/outputs/apk/release/app-release-unsigned.apk release-assets/attenix-srec-android-release-unsigned.apk
           fi
@@ -91,19 +96,29 @@ jobs:
         with:
           path: artifacts
 
+      - name: Resolve release tag
+        shell: bash
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "RELEASE_TAG=${{ github.ref_name }}" >> "$GITHUB_ENV"
+          else
+            echo "RELEASE_TAG=v1.0.1" >> "$GITHUB_ENV"
+          fi
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name == 'main' || github.ref_name == 'master' ? 'v1.0.0' : github.ref_name }}
-          name: "ATTENIX SREC Release (${{ github.ref_name }})"
+          tag_name: "${{ env.RELEASE_TAG }}"
+          name: "ATTENIX SREC Release (${{ env.RELEASE_TAG }})"
           body: |
             ATTENIX · Sri Ramakrishna Engineering College (SREC)
-            Built by Eta Helix · Surya Narayanan K S
+            Built by Eta Helix · Surya Narayanan K S (https://github.com/Surya-Narayanan-K-S)
 
             Includes:
             - `attenix-srec-android.apk` (Android APK)
             - `attenix-srec-ios-unsigned.ipa` (iOS IPA built on macOS Xcode)
-            - `attenix-godaddy-dist.zip` (GoDaddy cPanel static web bundle)
+            - `attenix-godaddy-dist.zip` (GoDaddy static web bundle)
+            - `attenix-cpanel-all-in-one.zip` (All-in-One cPanel deployment zip)
           files: |
             artifacts/web-and-android-assets/*
             artifacts/ios-ipa-asset/*
