@@ -1454,12 +1454,13 @@ insert into public.subjects (id, code, name, department_id, class_id, semester_i
   ('sub_25EE2203', '25EE2203', 'Linear Integrated Circuits and Applications', 'dept_eee', 'cls_eee_2a', 'sem_4', 'theory', 3, 75, true),
   ('sub_25EE2204', '25EE2204', 'Induction and Synchronous Machines', 'dept_eee', 'cls_eee_2a', 'sem_4', 'theory', 4, 75, true),
   ('sub_25EE2204T', '25EE2204(T)', 'Induction and Synchronous Machines (Tutorial)', 'dept_eee', 'cls_eee_2a', 'sem_4', 'theory', 1, 75, true),
-  ('sub_25EE2328_2339', '25EE2328/25EE2339', 'Professional Elective (Sustainable Energy Mgmt / Electronic Product Design)', 'dept_eee', 'cls_eee_2a', 'sem_4', 'elective', 3, 75, true),
+  ('sub_25EE2339', '25EE2339', 'Electronics Product Design', 'dept_eee', 'cls_eee_2a', 'sem_4', 'elective', 3, 75, true),
+  ('sub_25EE2328_2339', '25EE2339', 'Electronics Product Design (PE)', 'dept_eee', 'cls_eee_2a', 'sem_4', 'elective', 3, 75, true),
   ('sub_OE', 'OE', 'Open Elective (25EE2241 / 25EE2242 / 25EE2240)', 'dept_eee', 'cls_eee_2a', 'sem_4', 'elective', 3, 75, true),
   ('sub_25AE2100', '25AE2100', 'Aptitude for Employability', 'dept_cdpd', 'cls_eee_2a', 'sem_4', 'theory', 2, 75, true),
   ('sub_25CS2231', '25CS2231', 'UI/UX', 'dept_cse', 'cls_eee_2a', 'sem_4', 'theory', 3, 75, true),
   ('sub_25EE2271_2272', '25EE2271/25EE2272', 'Practical Course (LIC Lab / Induction & Synchronous Machines Lab)', 'dept_eee', 'cls_eee_2a', 'sem_4', 'lab', 3, 75, true),
-  ('sub_25EE2273', '25EE2273', 'Mini Project', 'dept_eee', 'cls_eee_2a', 'sem_4', 'lab', 2, 75, true),
+  ('sub_25EE2273', '25EE2273', 'Mini Project', 'dept_eee', 'cls_eee_2b', 'sem_4', 'lab', 2, 75, true),
   ('sub_25UH2001', '25UH2001', 'Universal Human Values', 'dept_maths', 'cls_eee_2a', 'sem_4', 'theory', 2, 75, true),
   ('sub_LIB', 'LIB', 'Library', 'dept_eee', 'cls_eee_2a', 'sem_4', 'theory', 0, 75, true),
   ('sub_TWM', 'TWM', 'Tutor Ward Meeting', 'dept_eee', 'cls_eee_2a', 'sem_4', 'theory', 0, 75, true),
@@ -1482,7 +1483,7 @@ insert into public.teachers (
 ) values
   ('tch_vasanthi', 'FAC-MA01', 'Dr.P.Vasanthi', 'vasanthi.p@srec.ac.in', 'dept_maths', 'AsP/Maths', '{sec_eee_2a,sec_eee_2b}', '{sub_25MA2120,sub_25UH2001}', 'Srec@FAC-MA01', true),
   ('tch_maheswarinaik', 'FAC-MA02', 'Dr.P.MaheswariNaik', 'maheswarinaik.p@srec.ac.in', 'dept_maths', 'AP(Sr.G)/Maths', '{sec_eee_2b}', '{sub_25MA2120}', 'Srec@FAC-MA02', true),
-  ('tch_balamurugan', 'FAC-EEE01', 'Dr.K.Balamurugan', 'balamurugan.k@srec.ac.in', 'dept_eee', 'AsP/EEE (Academic Coordinator)', '{sec_eee_2a,sec_eee_2b}', '{sub_25EE2203,sub_25EE2328_2339,sub_25EE2273,sub_TWM}', 'Srec@FAC-EEE01', true),
+  ('tch_balamurugan', 'FAC-EEE01', 'Dr.K.Balamurugan', 'balamurugan.k@srec.ac.in', 'dept_eee', 'AsP/EEE (Academic Coordinator)', '{sec_eee_2a,sec_eee_2b}', '{sub_25EE2203,sub_25EE2339,sub_25EE2328_2339,sub_25EE2273,sub_TWM}', 'Srec@FAC-EEE01', true),
   ('tch_ezhilarasi', 'FAC-EEE02', 'Dr.M.Ezhilarasi', 'ezhilarasi.m@srec.ac.in', 'dept_eee', 'AP(Sl.G)/EEE', '{sec_eee_2b}', '{sub_25EE2203,sub_25EE2271_2272}', 'Srec@FAC-EEE02', true),
   ('tch_allirani', 'FAC-EEE03', 'Dr.S.Allirani', 'allirani.s@srec.ac.in', 'dept_eee', 'Professor & HOD/EEE', '{sec_eee_2a}', '{sub_25EE2204,sub_25EE2204T}', 'Srec@FAC-EEE03', true),
   ('tch_sakthivel', 'FAC-EEE04', 'Dr.A.Sakthivel', 'sakthivel.a@srec.ac.in', 'dept_eee', 'Professor/EEE', '{sec_eee_2b}', '{sub_25EE2204,sub_25EE2204T}', 'Srec@FAC-EEE04', true),
@@ -1834,8 +1835,8 @@ end $$;
 with raw_slots (section_id, class_id, room, day_of_week, period_number, subject_id, teacher_ids, slot_type) as (
   values
     -- II/IV EEE A (Hall C202) — Monday
-    ('sec_eee_2a','cls_eee_2a','Hall C202',1,1,'sub_25EE2328_2339',array['tch_sebastian','tch_soundarrajan','tch_balamurugan'],'regular'),
-    ('sec_eee_2a','cls_eee_2a','Hall C202',1,2,'sub_25EE2328_2339',array['tch_sebastian','tch_soundarrajan','tch_balamurugan'],'regular'),
+    ('sec_eee_2a','cls_eee_2a','Hall C202',1,1,'sub_25EE2339',array['tch_balamurugan','tch_sebastian','tch_soundarrajan'],'regular'),
+    ('sec_eee_2a','cls_eee_2a','Hall C202',1,2,'sub_25EE2339',array['tch_balamurugan','tch_sebastian','tch_soundarrajan'],'regular'),
     ('sec_eee_2a','cls_eee_2a','Hall C202',1,3,'sub_25MA2120',array['tch_vasanthi'],'regular'),
     ('sec_eee_2a','cls_eee_2a','Hall C202',1,4,'sub_25MA2120',array['tch_vasanthi'],'regular'),
     ('sec_eee_2a','cls_eee_2a','Hall C202',1,5,'sub_OE',array['tch_sridhar','tch_balachander','tch_krishnakumar'],'regular'),
@@ -1865,8 +1866,8 @@ with raw_slots (section_id, class_id, room, day_of_week, period_number, subject_
     ('sec_eee_2a','cls_eee_2a','Hall C202',4,2,'sub_25CS2231',array['tch_anusha'],'regular'),
     ('sec_eee_2a','cls_eee_2a','Hall C202',4,3,'sub_25AE2100',array['tch_adiina'],'regular'),
     ('sec_eee_2a','cls_eee_2a','Hall C202',4,4,'sub_25AE2100',array['tch_adiina'],'regular'),
-    ('sec_eee_2a','cls_eee_2a','Hall C202',4,5,'sub_25EE2328_2339',array['tch_sebastian','tch_soundarrajan','tch_balamurugan'],'regular'),
-    ('sec_eee_2a','cls_eee_2a','Hall C202',4,6,'sub_25EE2328_2339',array['tch_sebastian','tch_soundarrajan','tch_balamurugan'],'regular'),
+    ('sec_eee_2a','cls_eee_2a','Hall C202',4,5,'sub_25EE2339',array['tch_balamurugan','tch_sebastian','tch_soundarrajan'],'regular'),
+    ('sec_eee_2a','cls_eee_2a','Hall C202',4,6,'sub_25EE2339',array['tch_balamurugan','tch_sebastian','tch_soundarrajan'],'regular'),
     ('sec_eee_2a','cls_eee_2a','Hall C202',4,7,'sub_25EE2273',array['tch_sebasthirani'],'lab'),
     ('sec_eee_2a','cls_eee_2a','Hall C202',4,8,'sub_25EE2273',array['tch_sebasthirani'],'lab'),
     -- Friday
@@ -1880,8 +1881,8 @@ with raw_slots (section_id, class_id, room, day_of_week, period_number, subject_
     ('sec_eee_2a','cls_eee_2a','Hall C202',5,8,'sub_BYOD',array['tch_ragavapriya'],'lab'),
 
     -- II/IV EEE B (Hall C203) — Monday
-    ('sec_eee_2b','cls_eee_2b','Hall C203',1,1,'sub_25EE2328_2339',array['tch_sebastian','tch_soundarrajan','tch_balamurugan'],'regular'),
-    ('sec_eee_2b','cls_eee_2b','Hall C203',1,2,'sub_25EE2328_2339',array['tch_sebastian','tch_soundarrajan','tch_balamurugan'],'regular'),
+    ('sec_eee_2b','cls_eee_2b','Hall C203',1,1,'sub_25EE2339',array['tch_balamurugan','tch_sebastian','tch_soundarrajan'],'regular'),
+    ('sec_eee_2b','cls_eee_2b','Hall C203',1,2,'sub_25EE2339',array['tch_balamurugan','tch_sebastian','tch_soundarrajan'],'regular'),
     ('sec_eee_2b','cls_eee_2b','Hall C203',1,3,'sub_25MA2120',array['tch_maheswarinaik'],'regular'),
     ('sec_eee_2b','cls_eee_2b','Hall C203',1,4,'sub_25MA2120',array['tch_maheswarinaik'],'regular'),
     ('sec_eee_2b','cls_eee_2b','Hall C203',1,5,'sub_OE',array['tch_sridhar','tch_balachander','tch_krishnakumar'],'regular'),
@@ -1911,8 +1912,8 @@ with raw_slots (section_id, class_id, room, day_of_week, period_number, subject_
     ('sec_eee_2b','cls_eee_2b','Hall C203',4,2,'sub_GATE',array['tch_gopu'],'special'),
     ('sec_eee_2b','cls_eee_2b','Hall C203',4,3,'sub_25AE2100',array['tch_yogesh'],'regular'),
     ('sec_eee_2b','cls_eee_2b','Hall C203',4,4,'sub_25AE2100',array['tch_yogesh'],'regular'),
-    ('sec_eee_2b','cls_eee_2b','Hall C203',4,5,'sub_25EE2328_2339',array['tch_sebastian','tch_soundarrajan','tch_balamurugan'],'regular'),
-    ('sec_eee_2b','cls_eee_2b','Hall C203',4,6,'sub_25EE2328_2339',array['tch_sebastian','tch_soundarrajan','tch_balamurugan'],'regular'),
+    ('sec_eee_2b','cls_eee_2b','Hall C203',4,5,'sub_25EE2339',array['tch_balamurugan','tch_sebastian','tch_soundarrajan'],'regular'),
+    ('sec_eee_2b','cls_eee_2b','Hall C203',4,6,'sub_25EE2339',array['tch_balamurugan','tch_sebastian','tch_soundarrajan'],'regular'),
     ('sec_eee_2b','cls_eee_2b','Hall C203',4,7,'sub_25EE2273',array['tch_balamurugan'],'lab'),
     ('sec_eee_2b','cls_eee_2b','Hall C203',4,8,'sub_25EE2273',array['tch_balamurugan'],'lab'),
     -- Friday

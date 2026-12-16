@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { OfflineIndicator, PWAInstallButton } from '../components/PWAComponents';
 import {
+  CenteredBrandLogoTrio,
   EtaHelixLogo,
   SnrTrustLogo,
   SrecCampusPhoto,
@@ -163,19 +164,20 @@ export const LandingPage: React.FC = () => (
   <div className="min-h-screen w-full overflow-x-clip flex flex-col bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
     <PublicTopBar />
     <main className="flex-1 min-w-0 w-full">
+      {/* Hero Showcase with Big Centered Animated Brand Badges */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-4">
+        <CenteredBrandLogoTrio
+          size="lg"
+          showTitle={true}
+          subtitle="Department of Electrical & Electronics Engineering · Coimbatore"
+        />
+      </section>
+
       {/* Hero Split */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 lg:py-16">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 lg:py-10">
         <div className="grid lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
           <div className="lg:col-span-6 min-w-0 flex flex-col justify-center animate-fade-up">
-            <div className="flex flex-wrap items-center gap-2.5 sm:gap-4 mb-5">
-              <EtaHelixLogo className="w-14 h-14 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white object-contain p-1.5 shadow-sm animate-float-slow shrink-0" />
-              <SrecLogo className="w-14 h-14 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white object-contain p-1.5 shadow-sm shrink-0" />
-              <SnrTrustLogo className="w-12 h-12 sm:w-16 sm:h-16 md:w-20 md:h-20 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white object-contain p-1.5 shadow-sm shrink-0" />
-            </div>
-            <p className="text-[11px] sm:text-xs font-bold text-[#0F294A] dark:text-blue-400 tracking-[0.16em] sm:tracking-[0.22em] uppercase break-words">
-              A T T E N I X · Sri Ramakrishna Engineering College (SREC)
-            </p>
-            <h1 className="mt-3 font-display text-2xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight break-words">
+            <h1 className="mt-1 font-display text-2xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight break-words">
               Every Student. Every Period. Every Day.
             </h1>
             <p className="mt-4 text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">

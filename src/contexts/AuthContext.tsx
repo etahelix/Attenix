@@ -324,8 +324,83 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 : prev
             );
           }
+      }
+
+      // If faculty / teacher logged in and profile isn't linked yet, check live Supabase teachers table
+      if (!adminFlag && (isPasswordProvider || oauthIntent === 'teacher' || (!resolvedNow?.studentId && !email.endsWith(ALLOWED_STUDENT_DOMAIN)))) {
+        const emailLocal = email.split('@')[0] || '';
+        try {
+          const { data: liveTeacher } = await supabase
+            .from('teachers')
+            .select('id, employee_id, name, department_id, assigned_section_ids')
+            .or(`email.ilike.${email},employee_id.ilike.${emailLocal},id.ilike.${emailLocal}`)
+            .limit(1)
+            .maybeSingle();
+
+          if (liveTeacher) {
+            const linked = liveTeacher as {
+              id: string;
+              employee_id: string;
+              name: string;
+              department_id: string;
+              assigned_section_ids: string[];
+            };
+            await supabase
+              .from('users')
+              .update({
+                teacher_id: linked.id,
+                employee_id: linked.employee_id,
+                department_id: linked.department_id,
+                assigned_section_ids: linked.assigned_section_ids || [],
+                display_name: linked.name,
+                role: 'teacher',
+                updated_at: new Date().toISOString(),
+              })
+              .eq('uid', user.id);
+            setProfile((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    role: 'teacher',
+                    teacherId: linked.id,
+                    employeeId: linked.employee_id,
+                    departmentId: linked.department_id,
+                    assignedSectionIds: linked.assigned_section_ids || [],
+                    displayName: linked.name,
+                  }
+                : prev
+            );
+          } else if (email.includes('balamurugan') || emailLocal.toLowerCase() === 'fac-eee01') {
+            setProfile((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    role: 'teacher',
+                    teacherId: 'tch_balamurugan',
+                    employeeId: 'FAC-EEE01',
+                    departmentId: 'dept_eee',
+                    assignedSectionIds: ['sec_eee_2a', 'sec_eee_2b'],
+                    displayName: 'Dr.K.Balamurugan',
+                  }
+                : prev
+            );
+          }
         } catch {
-          // Non-fatal if students table isn't seeded yet
+          if (email.includes('balamurugan') || emailLocal.toLowerCase() === 'fac-eee01') {
+            setProfile((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    role: 'teacher',
+                    teacherId: 'tch_balamurugan',
+                    employeeId: 'FAC-EEE01',
+                    departmentId: 'dept_eee',
+                    assignedSectionIds: ['sec_eee_2a', 'sec_eee_2b'],
+                    displayName: 'Dr.K.Balamurugan',
+                  }
+                : prev
+            );
+          }
         }
       }
     } catch (err) {

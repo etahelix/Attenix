@@ -13,6 +13,7 @@ import {
   supabase,
 } from '../lib/supabase';
 import {
+  CenteredBrandLogoTrio,
   EtaHelixLogo,
   SnrTrustLogo,
   SrecCampusPhoto,
@@ -245,8 +246,17 @@ export const LoginPortalPage: React.FC<{ forcedRole?: UserRole }> = ({ forcedRol
   const meta = roleLabels[selectedRole];
 
   return (
-    <div className="min-h-screen w-full overflow-x-clip flex items-center justify-center bg-slate-50 dark:bg-slate-950 p-3 sm:p-4">
-      <div className="w-full max-w-md min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-md animate-scale-in">
+    <div className="min-h-screen w-full overflow-x-clip flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 p-3 sm:p-4 py-8">
+      {/* Centered Big Animated Institutional Logos */}
+      <div className="mb-6 w-full max-w-md">
+        <CenteredBrandLogoTrio
+          size="md"
+          showTitle={true}
+          subtitle="Autonomous Institution · Department of EEE · Coimbatore"
+        />
+      </div>
+
+      <div className="w-full max-w-md min-w-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xl animate-scale-in">
         {/* Campus Visual Header */}
         <div className="relative h-36 sm:h-40 bg-[#0F294A]">
           <SrecCampusPhoto className="w-full h-full object-cover opacity-70" />
