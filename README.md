@@ -39,14 +39,13 @@
 
 ---
 
-## Downloads & Deployment Bundles
+## Downloads & Deployment Bundle
 
 | Package | Location | Purpose |
 |---|---|---|
-| **GoDaddy Static Web Zip** | [`dist.zip`](dist.zip) / [`downloads/attenix-godaddy-dist.zip`](downloads/attenix-godaddy-dist.zip) | Upload & extract to GoDaddy `public_html` (includes `.htaccess`, `web.config`, PWA assets). |
-| **cPanel All-in-One Zip** | [`cpanel-all-in-one.zip`](cpanel-all-in-one.zip) / [`downloads/attenix-cpanel-all-in-one.zip`](downloads/attenix-cpanel-all-in-one.zip) | Complete cPanel bundle with the web app, `downloads/` (APK + iOS project), and `supabase/` SQL scripts. |
+| **All-in-One GoDaddy & cPanel Zip** | [`attenix-all-in-one.zip`](attenix-all-in-one.zip) | Single deployment archive containing the production web bundle (`.htaccess`, `web.config`, PWA), `downloads/` (`attenix-srec-android.apk` + `ios/`), and `supabase/*.sql`. Extract directly into GoDaddy / cPanel `public_html`. |
 | **Android APK** | [`downloads/attenix-srec-android.apk`](downloads/attenix-srec-android.apk) | Ready-to-install Android app using the Eta Helix logo, Welcome page, and Login portal. |
-| **iOS Xcode Project** | [`downloads/attenix-ios-project.zip`](downloads/attenix-ios-project.zip) | Capacitor Xcode project; GitHub Actions (`macos-latest`) compiles and releases the `.ipa` on tag push. |
+| **iOS Xcode Project** | [`downloads/ios/`](downloads/ios/) | Capacitor Xcode project; GitHub Actions (`macos-latest`) compiles and releases the `.ipa` on tag push. |
 
 ---
 
