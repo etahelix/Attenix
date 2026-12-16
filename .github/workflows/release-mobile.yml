@@ -1,0 +1,109 @@
+name: Build & Release Mobile (Android APK, iOS IPA) & GoDaddy Dist
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-web-and-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install dependencies & run tests
+        run: |
+          npm ci
+          npx vitest run
+
+      - name: Build production web bundle & GoDaddy dist.zip
+        run: |
+          npm run build
+          cd dist && zip -r ../dist.zip .
+
+      - name: Sync Capacitor Android & build APK
+        run: |
+          npx cap copy android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug assembleRelease
+
+      - name: Prepare downloadable artifacts
+        run: |
+          mkdir -p release-assets
+          cp dist.zip release-assets/attenix-godaddy-dist.zip
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-assets/attenix-srec-android.apk
+          if [ -f android/app/build/outputs/apk/release/app-release-unsigned.apk ]; then
+            cp android/app/build/outputs/apk/release/app-release-unsigned.apk release-assets/attenix-srec-android-release-unsigned.apk
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-and-android-assets
+          path: release-assets/*
+
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies & build web bundle
+        run: |
+          npm ci
+          npm run build
+          npx cap copy ios
+
+      - name: Build iOS archive & package unsigned .ipa
+        run: |
+          cd ios/App
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -archivePath build/App.xcarchive archive CODE_SIGNING_ALLOWED=NO
+          mkdir -p build/Payload
+          cp -R build/App.xcarchive/Products/Applications/App.app build/Payload/
+          cd build && zip -r ../../../attenix-srec-ios-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa-asset
+          path: attenix-srec-ios-unsigned.ipa
+
+  publish-release:
+    needs: [build-web-and-android, build-ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name == 'main' || github.ref_name == 'master' ? 'v1.0.0' : github.ref_name }}
+          name: "ATTENIX SREC Release (${{ github.ref_name }})"
+          body: |
+            ATTENIX · Sri Ramakrishna Engineering College (SREC)
+            Built by Eta Helix · Surya Narayanan K S
+
+            Includes:
+            - `attenix-srec-android.apk` (Android APK)
+            - `attenix-srec-ios-unsigned.ipa` (iOS IPA built on macOS Xcode)
+            - `attenix-godaddy-dist.zip` (GoDaddy cPanel static web bundle)
+          files: |
+            artifacts/web-and-android-assets/*
+            artifacts/ios-ipa-asset/*

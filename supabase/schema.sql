@@ -124,12 +124,21 @@ create table if not exists public.subjects (
   department_id text not null,
   class_id text not null,
   semester_id text,
-  type text not null check (type in ('theory', 'lab', 'elective')),
+  type text not null check (type in ('theory', 'lab', 'elective', 'special', 'tutorial', 'seminar', 'project')),
   credits integer,
   min_attendance_percent integer default 75,
   is_active boolean not null default true,
   created_at timestamptz not null default now()
 );
+
+do $$
+begin
+  alter table public.subjects drop constraint if exists subjects_type_check;
+  alter table public.subjects add constraint subjects_type_check
+    check (type in ('theory', 'lab', 'elective', 'special', 'tutorial', 'seminar', 'project'));
+exception when others then
+  null;
+end $$;
 
 create table if not exists public.students (
   id text primary key,

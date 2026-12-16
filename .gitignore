@@ -3,6 +3,12 @@ build/
 dist/
 dev-dist/
 coverage/
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+ios/App/build/
 .DS_Store
 *.log
 .env*

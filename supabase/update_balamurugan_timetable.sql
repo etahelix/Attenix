@@ -13,14 +13,25 @@
 
 begin;
 
--- Safely widen subjects_type_check so special, tutorial, and custom timetable courses never fail
+-- Safely drop any existing check constraint on public.subjects(type) and widen it
+-- so special, tutorial, seminar, and project course types never raise ERROR 23514.
 do $$
+declare
+  c record;
 begin
-  alter table public.subjects drop constraint if exists subjects_type_check;
-  alter table public.subjects add constraint subjects_type_check
+  for c in
+    select conname
+    from pg_constraint
+    where conrelid = 'public.subjects'::regclass
+      and contype = 'c'
+      and pg_get_constraintdef(oid) ilike '%type%'
+  loop
+    execute format('alter table public.subjects drop constraint if exists %I', c.conname);
+  end loop;
+
+  alter table public.subjects
+    add constraint subjects_type_check
     check (type in ('theory', 'lab', 'elective', 'special', 'tutorial', 'seminar', 'project'));
-exception when others then
-  null;
 end $$;
 
 -- 1. Ensure subjects from the official Individual Time Table exist with valid types

@@ -1,0 +1,8 @@
+{
+  "appId": "com.etahelix.attenix",
+  "appName": "ATTENIX SREC",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
