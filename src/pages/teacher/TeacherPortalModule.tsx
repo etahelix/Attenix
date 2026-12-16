@@ -32,7 +32,14 @@ import {
 import type { AttendanceStatus, DraftEntry } from '../../types/domain';
 
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const MARK_STATUSES: Exclude<AttendanceStatus, 'NM'>[] = ['P', 'A', 'L', 'OD', 'LV'];
+const MARK_STATUSES: Exclude<AttendanceStatus, 'NM' | 'L' | 'LV'>[] = ['P', 'A', 'OD', 'Sus'];
+
+const STATUS_BUTTON_CLASSES: Record<'P' | 'A' | 'OD' | 'Sus', string> = {
+  P: 'bg-green-500 hover:bg-green-600 text-black border-slate-800 dark:border-slate-300',
+  A: 'bg-red-500 hover:bg-red-600 text-black border-slate-800 dark:border-slate-300',
+  OD: 'bg-blue-500 hover:bg-blue-600 text-black border-slate-800 dark:border-slate-300',
+  Sus: 'bg-yellow-400 hover:bg-yellow-500 text-black border-slate-800 dark:border-slate-300',
+};
 
 function useCurrentTeacher() {
   const { effectiveTeacherId, isRealAdmin, profile } = useAuth();
@@ -279,7 +286,7 @@ export const TeacherSchedulePage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5">
       <PageHeader title="Today's Teaching Schedule" subtitle={`Active sessions on ${dateStr}`} />
       {todaySessions.length === 0 ? (
         <EmptyState
@@ -334,7 +341,7 @@ export const TeacherTimetablePage: React.FC = () => {
   const mySlots = timetables.filter((t) => t.teacherId === teacherId && t.isActive);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5">
       <PageHeader title="Weekly Teaching Timetable" subtitle="Monday–Saturday period schedule across sections." />
       {mySlots.length === 0 ? (
         <EmptyState title="No timetable slots assigned" description="Your weekly timetable has not been configured yet." />
@@ -400,7 +407,7 @@ export const TeacherSubjectsPage: React.FC = () => {
   const holidaysSet = useMemo(() => buildHolidayDateSet(holidays), [holidays]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5">
       <PageHeader title="Assigned Subjects" subtitle="Subjects mapped to your teaching timetable." />
       {mySubjects.length === 0 ? (
         <EmptyState title="No assigned subjects" description="Assign subjects in the institutional timetable." />
@@ -449,7 +456,7 @@ export const TeacherClassesPage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5">
       <PageHeader title="Assigned Classes & Sections" subtitle="Sections you handle in the current academic term." />
       {mySections.length === 0 ? (
         <EmptyState title="No assigned classes" description="No sections are assigned to your timetable yet." />
@@ -510,7 +517,7 @@ export const TeacherClassStudentsPage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5">
       <PageHeader
         title={`Class Roster · ${section?.name || id}`}
         subtitle={`${roster.length} students enrolled`}
@@ -690,13 +697,6 @@ export const MarkAttendancePage: React.FC = () => {
     }));
   };
 
-  const setStudentRemarks = (studentId: string, remarks: string) => {
-    setEntriesMap((prev) => ({
-      ...prev,
-      [studentId]: { ...(prev[studentId] || { studentId, status: 'NM' }), remarks },
-    }));
-  };
-
   const markAll = (status: 'P' | 'A') => {
     pushUndo(entriesMap);
     setEntriesMap((prev) => {
@@ -723,7 +723,7 @@ export const MarkAttendancePage: React.FC = () => {
       if (!stu.name.toLowerCase().includes(q) && !stu.registerNumber.toLowerCase().includes(q)) return false;
     }
     if (statusFilter === 'absent') return st === 'A';
-    if (statusFilter === 'other') return st === 'L' || st === 'OD' || st === 'LV';
+    if (statusFilter === 'other') return st === 'OD' || st === 'Sus';
     if (statusFilter === 'unmarked') return st === 'NM';
     return true;
   });
@@ -734,7 +734,7 @@ export const MarkAttendancePage: React.FC = () => {
       acc[st] += 1;
       return acc;
     },
-    { P: 0, A: 0, L: 0, OD: 0, LV: 0, NM: 0 } as Record<AttendanceStatus, number>
+    { P: 0, A: 0, L: 0, OD: 0, LV: 0, Sus: 0, NM: 0 } as Record<AttendanceStatus, number>
   );
 
   const handleSaveDraft = async () => {
@@ -771,7 +771,7 @@ export const MarkAttendancePage: React.FC = () => {
   const pSlot = periods.find((p) => p.periodNumber === resolvedSession.periodNumber);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5">
       <PageHeader
         title={`Mark Attendance · Period ${resolvedSession.periodNumber}`}
         subtitle={`${resolvedSession.subjectCode ? `${resolvedSession.subjectCode} ` : ''}${resolvedSession.subjectName} · ${secName} · ${resolvedSession.date}${
@@ -808,36 +808,35 @@ export const MarkAttendancePage: React.FC = () => {
       />
 
       {/* Quick Batch Controls & Live Counters */}
-      <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => markAll('P')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 px-3.5 py-2 text-xs font-medium text-white min-h-[40px]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 hover:bg-green-700 px-3 py-1.5 text-xs font-medium text-white"
             >
               <Check className="w-3.5 h-3.5" /> Mark All Present
             </button>
             <button
               type="button"
               onClick={() => markAll('A')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 px-3.5 py-2 text-xs font-medium min-h-[40px]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 px-3 py-1.5 text-xs font-medium"
             >
               Mark All Absent
             </button>
           </div>
-          <div className="flex flex-wrap items-center gap-4 text-xs tabular-nums font-medium">
+          <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums font-medium">
             <span>Total: {roster.length}</span>
-            <span className="text-emerald-700 dark:text-emerald-400">P: {stats.P}</span>
+            <span className="text-green-600 dark:text-green-400">P: {stats.P}</span>
             <span className="text-red-600 dark:text-red-400">A: {stats.A}</span>
-            <span className="text-amber-600 dark:text-amber-400">L: {stats.L}</span>
             <span className="text-blue-600 dark:text-blue-400">OD: {stats.OD}</span>
-            <span className="text-purple-600 dark:text-purple-400">LV: {stats.LV}</span>
+            <span className="text-yellow-600 dark:text-yellow-400">Sus: {stats.Sus}</span>
             <span className="text-slate-500">Unmarked: {stats.NM}</span>
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
@@ -854,7 +853,7 @@ export const MarkAttendancePage: React.FC = () => {
                 ['all', 'All'],
                 ['unmarked', `Unmarked (${stats.NM})`],
                 ['absent', `Absent (${stats.A})`],
-                ['other', `L / OD / LV (${stats.L + stats.OD + stats.LV})`],
+                ['other', `OD / Sus (${stats.OD + stats.Sus})`],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -877,64 +876,65 @@ export const MarkAttendancePage: React.FC = () => {
       {filteredRoster.length === 0 ? (
         <EmptyState title="No students match filter" description="Clear search or status filter to see the class roster." />
       ) : (
-        <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-          {/* Desktop & Responsive Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500">
-                <tr>
-                  <th className="p-3 w-12">S.No</th>
-                  <th className="p-3">Register No</th>
-                  <th className="p-3">Student Name</th>
-                  <th className="p-3">Attendance</th>
-                  <th className="p-3 min-w-[160px]">Remarks</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filteredRoster.map((stu, idx) => {
-                  const entry = entriesMap[stu.id] || { studentId: stu.id, status: 'NM', remarks: '' };
-                  return (
-                    <tr key={stu.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
-                      <td className="p-3 text-xs tabular-nums text-slate-500">{idx + 1}</td>
-                      <td className="p-3 font-mono text-xs">{stu.registerNumber}</td>
-                      <td className="p-3 font-medium">{stu.name}</td>
-                      <td className="p-3">
-                        <div className="flex flex-wrap gap-1.5">
-                          {MARK_STATUSES.map((code) => {
-                            const selected = entry.status === code;
-                            const meta = STATUS_META[code];
-                            return (
-                              <button
-                                key={code}
-                                type="button"
-                                onClick={() => setStudentStatus(stu.id, code)}
-                                title={meta.label}
-                                className={`min-w-[44px] min-h-[44px] sm:min-h-[36px] sm:min-w-[40px] rounded-lg border text-xs font-semibold transition-colors ${
-                                  selected
-                                    ? `${meta.bg} ${meta.text} ${meta.border} ring-2 ring-offset-1 ring-[#0F294A]`
-                                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                                }`}
-                              >
-                                {code}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </td>
-                      <td className="p-3">
-                        <input
-                          type="text"
-                          value={entry.remarks}
-                          onChange={(e) => setStudentRemarks(stu.id, e.target.value)}
-                          placeholder="Optional note..."
-                          className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs"
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+        <div className="flex justify-center">
+          <div className="w-fit max-w-full rounded-xl border border-slate-600 dark:border-slate-500 bg-white dark:bg-slate-900 shadow-md overflow-hidden">
+            {/* Desktop & Responsive Table */}
+            <div className="overflow-x-auto">
+              <table className="w-auto border-collapse text-left text-sm">
+                <thead className="bg-slate-200/80 dark:bg-slate-800 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  <tr>
+                    <th className="px-4 py-2.5 text-center whitespace-nowrap border-b border-r border-slate-600 dark:border-slate-500">S.No</th>
+                    <th className="px-4 py-2.5 whitespace-nowrap border-b border-r border-slate-600 dark:border-slate-500">Register No</th>
+                    <th className="px-5 py-2.5 whitespace-nowrap border-b border-r border-slate-600 dark:border-slate-500">Student Name</th>
+                    <th className="px-4 py-2.5 text-center whitespace-nowrap border-b border-slate-600 dark:border-slate-500">Attendance</th>
+                  </tr>
+                </thead>
+                <tbody className="[&>tr:last-child>td]:border-b-0">
+                  {filteredRoster.map((stu, idx) => {
+                    const entry = entriesMap[stu.id] || { studentId: stu.id, status: 'NM', remarks: '' };
+                    return (
+                      <tr
+                        key={stu.id}
+                        className="even:bg-slate-50/70 dark:even:bg-slate-800/30 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 transition-colors"
+                      >
+                        <td className="px-4 py-2 text-center text-sm tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap border-b border-r border-slate-600 dark:border-slate-500">
+                          {idx + 1}
+                        </td>
+                        <td className="px-4 py-2 font-mono text-sm whitespace-nowrap border-b border-r border-slate-600 dark:border-slate-500">
+                          {stu.registerNumber}
+                        </td>
+                        <td className="px-5 py-2 text-sm font-medium whitespace-nowrap border-b border-r border-slate-600 dark:border-slate-500">
+                          {stu.name}
+                        </td>
+                        <td className="px-4 py-2 whitespace-nowrap border-b border-slate-600 dark:border-slate-500">
+                          <div className="flex items-center justify-center gap-2">
+                            {MARK_STATUSES.map((code) => {
+                              const selected = entry.status === code;
+                              const meta = STATUS_META[code];
+                              return (
+                                <button
+                                  key={code}
+                                  type="button"
+                                  onClick={() => setStudentStatus(stu.id, code)}
+                                  title={meta.label}
+                                  className={`cursor-pointer min-w-[46px] px-3 py-1.5 rounded-md border text-sm font-bold leading-tight shadow-xs transition-all ${
+                                    selected
+                                      ? `${STATUS_BUTTON_CLASSES[code]} ring-2 ring-black dark:ring-white ring-offset-1 scale-[1.03]`
+                                      : 'bg-white dark:bg-slate-800 text-black dark:text-slate-100 border-slate-800 dark:border-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                                  }`}
+                                >
+                                  {code}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -942,7 +942,7 @@ export const MarkAttendancePage: React.FC = () => {
       <ConfirmDialog
         open={confirmOpen}
         title={`Submit Period ${resolvedSession.periodNumber} Attendance?`}
-        description={`Summary: Present ${stats.P}${stats.NM > 0 ? ` (+ ${stats.NM} unmarked will default to Present)` : ''}, Absent ${stats.A}, Late ${stats.L}, On Duty ${stats.OD}, Leave ${stats.LV}. This will consolidate immediately into student and daily registers.`}
+        description={`Summary: Present ${stats.P}${stats.NM > 0 ? ` (+ ${stats.NM} unmarked will default to Present)` : ''}, Absent ${stats.A}, On Duty ${stats.OD}, Suspended ${stats.Sus}. This will consolidate immediately into student and daily registers.`}
         confirmLabel={saving ? 'Submitting...' : 'Confirm & Submit'}
         onConfirm={handleSubmitConfirmed}
         onCancel={() => setConfirmOpen(false)}
@@ -980,7 +980,7 @@ export const TeacherSessionBucketsPage: React.FC<{
         : 'Submitted Attendance';
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5">
       <PageHeader title={title} subtitle={`${filtered.length} session(s) in this queue`} />
       {filtered.length === 0 ? (
         <EmptyState
@@ -1040,7 +1040,7 @@ export const TeacherSubstitutionsPage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2.5">
       <PageHeader
         title="Substitute Class Assignments"
         subtitle="Assigned cover classes where you are authorized to submit attendance."

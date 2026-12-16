@@ -1,5 +1,5 @@
 export type UserRole = 'admin' | 'teacher' | 'student';
-export type AttendanceStatus = 'P' | 'A' | 'L' | 'OD' | 'LV' | 'NM';
+export type AttendanceStatus = 'P' | 'A' | 'L' | 'OD' | 'LV' | 'Sus' | 'NM';
 export type SubmissionStatus = 'pending' | 'draft' | 'submitted' | 'cancelled';
 export type SlotType = 'regular' | 'lab' | 'free' | 'extra' | 'cancelled' | 'special' | 'break' | 'lunch';
 export type RequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';

@@ -170,6 +170,8 @@ export function computeAttendanceSummary(
       } else {
         missed += 1;
       }
+    } else if (rec.status === 'Sus') {
+      missed += 1;
     }
   }
 

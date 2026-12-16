@@ -41,6 +41,13 @@ export const STATUS_META: Record<
     text: 'text-purple-700 dark:text-purple-300',
     border: 'border-purple-200 dark:border-purple-800',
   },
+  Sus: {
+    label: 'Suspended',
+    short: 'Sus',
+    bg: 'bg-yellow-50 dark:bg-yellow-950/50',
+    text: 'text-yellow-700 dark:text-yellow-300',
+    border: 'border-yellow-200 dark:border-yellow-800',
+  },
   NM: {
     label: 'Not Marked',
     short: 'NM',
