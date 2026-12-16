@@ -122,13 +122,15 @@ const signInWithGoogleOAuth = /* @__PURE__ */ __name(async (redirectPath = "/log
     ? `${origin}${redirectPath}`
     : NATIVE_OAUTH_REDIRECT_URL;
   const inIframe = !isNative && typeof window !== "undefined" && window.self !== window.top;
+  const isStudentLogin = redirectPath.includes("student");
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: {
       redirectTo,
       skipBrowserRedirect: isNative || inIframe,
       queryParams: {
-        prompt: "select_account"
+        prompt: "select_account",
+        ...(isStudentLogin ? { hd: "srec.ac.in" } : {})
       }
     }
   });

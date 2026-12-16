@@ -93,8 +93,8 @@ const PublicTopBar = /* @__PURE__ */ __name(() => {
 const PublicFooter = /* @__PURE__ */ __name(() => /* @__PURE__ */ jsx("footer", { className: "border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 py-10 sm:py-12 w-full", children: /* @__PURE__ */ jsxs("div", { className: "max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-6", children: [
   /* @__PURE__ */ jsxs("div", { className: "flex items-start sm:items-center gap-3 sm:gap-4 min-w-0", children: [
     /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-2 shrink-0", children: [
-      /* @__PURE__ */ jsx(EtaHelixLogo, { className: "w-12 h-12 sm:w-16 sm:h-16 rounded-xl border border-slate-200 dark:border-slate-700 bg-white object-contain p-1 shrink-0" }),
       /* @__PURE__ */ jsx(SrecLogo, { className: "w-12 h-12 sm:w-16 sm:h-16 rounded-xl border border-slate-200 dark:border-slate-700 bg-white object-contain p-1 shrink-0" }),
+      /* @__PURE__ */ jsx(EtaHelixLogo, { className: "w-12 h-12 sm:w-16 sm:h-16 rounded-xl border-2 border-teal-500/40 bg-white object-contain p-1 shrink-0 shadow-sm" }),
       /* @__PURE__ */ jsx(SnrTrustLogo, { className: "w-11 h-11 sm:w-14 sm:h-14 rounded-xl border border-slate-200 dark:border-slate-700 bg-white object-contain p-1 shrink-0 hidden sm:block" })
     ] }),
     /* @__PURE__ */ jsxs("div", { className: "min-w-0", children: [
@@ -148,6 +148,8 @@ const LandingPage = /* @__PURE__ */ __name(() => /* @__PURE__ */ jsxs("div", { c
           " by",
           " ",
           /* @__PURE__ */ jsx("span", { className: "font-editorial italic font-semibold text-slate-800 dark:text-slate-100", children: "Surya Narayanan K S" }),
+          " & Co-Developer ",
+          /* @__PURE__ */ jsx("span", { className: "font-editorial italic font-semibold text-slate-800 dark:text-slate-100", children: "Nithin Annamalai R" }),
           " for Sri Ramakrishna Engineering College (SREC) \u2014 unifying period-wise faculty registers, consolidated class matrices, and student portal analytics in real time."
         ] }),
         /* @__PURE__ */ jsxs("div", { className: "mt-6 sm:mt-7 grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3", children: [

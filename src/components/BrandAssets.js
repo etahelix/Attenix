@@ -6,12 +6,66 @@ import etaHelixImg from "../assets/images/eta-helix-logo.png";
 import srecLogoImg from "../assets/images/srec-logo.png";
 import snrTrustImg from "../assets/images/snr-trust-logo.png";
 import srecCampusImg from "../assets/images/srec-campus.png";
+import studentBoyImg from "../assets/images/student-boy-avatar.jpg";
+import studentGirlImg from "../assets/images/student-girl-avatar.jpg";
 const BRAND_IMAGES = {
   etaHelix: etaHelixImg,
   srecLogo: srecLogoImg,
   snrTrustLogo: snrTrustImg,
-  srecCampus: srecCampusImg
+  srecCampus: srecCampusImg,
+  studentBoy: studentBoyImg,
+  studentGirl: studentGirlImg
 };
+const FEMALE_STUDENT_NAMES = new Set([
+  "akarsha", "arya", "boopana", "divyadharshini", "gowri", "priya", "harshavardini",
+  "ishani", "janani", "kaniska", "kavipriya", "meenalochini", "neena", "neha",
+  "nidarshana", "pavithra", "pranetha", "preethi", "prithika", "rakshana", "sandheya",
+  "sashmithasree", "sathya", "sharulatha", "sivani", "subasri", "swathi", "tanisha",
+  "tharani", "vaibhavi", "varshini", "vikaashini", "vithya", "vizali",
+  "aishwarya", "anjali", "archana", "bhavana", "chitra", "deepika", "divya",
+  "gayathri", "geetha", "harini", "kavya", "keerthana", "keethana", "lakshmi",
+  "meena", "meghna", "monika", "nandhini", "nivetha", "pooja", "radha", "ramya",
+  "revathi", "riya", "diya", "shreya", "shruthi", "sindhu", "sneha", "sowmya",
+  "subha", "sujatha", "uma", "vidya", "anusha", "ishwarya", "vasanthi", "allirani",
+  "ezhilarasi", "chindamani", "ragavapriya", "ranganayaki", "rubiagandhi", "maheswari"
+]);
+function inferStudentGender(name = "", explicitGender = "") {
+  const g = String(explicitGender || "").trim().toLowerCase();
+  if (g === "female" || g === "girl" || g === "f") return "female";
+  if (g === "male" || g === "boy" || g === "m") return "male";
+  const tokens = String(name || "")
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, " ")
+    .split(/\s+/)
+    .filter((t) => t.length >= 2);
+  if (tokens.some((t) => FEMALE_STUDENT_NAMES.has(t))) return "female";
+  const first = tokens[0] || "";
+  if (
+    /(priya|sri|sree|shri|lakshmi|devi|dharshini|varshini|vardini|latha|mathi|vani|rani|mitha|nisha|isha)$/.test(first)
+  ) {
+    return "female";
+  }
+  return "male";
+}
+__name(inferStudentGender, "inferStudentGender");
+const StudentAvatar = /* @__PURE__ */ __name(({
+  name = "",
+  gender = "",
+  className = "w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+}) => {
+  const resolved = inferStudentGender(name, gender);
+  const src = resolved === "female" ? BRAND_IMAGES.studentGirl : BRAND_IMAGES.studentBoy;
+  const alt = resolved === "female" ? `${name || "Girl Student"} profile photo` : `${name || "Boy Student"} profile photo`;
+  return /* @__PURE__ */ jsx(
+    ResilientImg,
+    {
+      src,
+      alt,
+      fallbackText: (name || "ST").slice(0, 2).toUpperCase(),
+      className
+    }
+  );
+}, "StudentAvatar");
 const ResilientImg = /* @__PURE__ */ __name(({ src, alt, fallbackText, className = "" }) => {
   const [failed, setFailed] = useState(false);
   if (failed) {
@@ -91,7 +145,7 @@ const EtaHelixAttribution = /* @__PURE__ */ __name(({
   /* @__PURE__ */ jsx("span", { className: "font-brand font-semibold text-[#0F294A] dark:text-blue-300", children: "Eta" }),
   /* @__PURE__ */ jsx("span", { className: "font-brand font-semibold text-teal-700 dark:text-teal-400", children: "Helix" }),
   /* @__PURE__ */ jsx("span", { className: "text-slate-400", children: "\xB7" }),
-  /* @__PURE__ */ jsx("span", { className: "font-editorial italic text-slate-700 dark:text-slate-200", children: compact ? "Surya Narayanan K S" : "by Surya Narayanan K S" }),
+  /* @__PURE__ */ jsx("span", { className: "font-editorial italic text-slate-700 dark:text-slate-200", children: compact ? "Surya Narayanan K S & Nithin Annamalai R" : "by Surya Narayanan K S · Co-Dev: Nithin Annamalai R" }),
   /* @__PURE__ */ jsx("span", { className: "text-slate-400", children: "\xB7" }),
   /* @__PURE__ */ jsxs(
     "a",
@@ -131,16 +185,16 @@ const CenteredBrandLogoTrio = /* @__PURE__ */ __name(({
         "div",
         {
           className: `brand-badge-squircle animate-float-1 bg-white/95 dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-700/80 shadow-md sm:shadow-lg backdrop-blur-sm shrink-0 flex items-center justify-center cursor-pointer ${badgeClasses}`,
-          title: "Eta Helix \xB7 Technology Partner",
-          children: /* @__PURE__ */ jsx(EtaHelixLogo, { className: logoClasses })
+          title: "Sri Ramakrishna Engineering College (SREC)",
+          children: /* @__PURE__ */ jsx(SrecLogo, { className: logoClasses })
         }
       ),
       /* @__PURE__ */ jsx(
         "div",
         {
-          className: `brand-badge-squircle animate-float-2 animate-pulse-glow bg-white dark:bg-slate-900 border-2 border-emerald-600/30 dark:border-blue-500/40 shadow-lg sm:shadow-xl shrink-0 flex items-center justify-center scale-105 cursor-pointer ${badgeClasses}`,
-          title: "Sri Ramakrishna Engineering College (SREC)",
-          children: /* @__PURE__ */ jsx(SrecLogo, { className: logoClasses })
+          className: `brand-badge-squircle animate-float-2 animate-pulse-glow bg-white dark:bg-slate-900 border-2 border-teal-600/35 dark:border-teal-400/45 shadow-lg sm:shadow-xl shrink-0 flex items-center justify-center scale-105 cursor-pointer ${badgeClasses}`,
+          title: "Eta Helix \xB7 Technology Partner",
+          children: /* @__PURE__ */ jsx(EtaHelixLogo, { className: logoClasses })
         }
       ),
       /* @__PURE__ */ jsx(
@@ -186,7 +240,21 @@ const SrecLetterheadBanner = /* @__PURE__ */ __name(({ subtitle, rightSlot }) =>
     ] })
   ] })
 ] }), "SrecLetterheadBanner");
+const AppIconLoadingScreen = /* @__PURE__ */ __name(({ subtitle = "Loading Institutional Workspace..." }) => /* @__PURE__ */ jsxs("div", { className: "fixed inset-0 z-50 flex flex-col items-center justify-center bg-gradient-to-br from-[#0F294A] via-[#13355E] to-[#0B1E38] text-white px-6", children: [
+  /* @__PURE__ */ jsxs("div", { className: "relative flex items-center justify-center", children: [
+    /* @__PURE__ */ jsx("div", { className: "absolute -inset-4 rounded-[2rem] bg-teal-400/20 blur-xl animate-pulse" }),
+    /* @__PURE__ */ jsx("div", { className: "relative w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-white p-2.5 shadow-2xl border-2 border-teal-300/40 animate-float-2 flex items-center justify-center", children: /* @__PURE__ */ jsx(EtaHelixLogo, { className: "w-full h-full object-contain" }) })
+  ] }),
+  /* @__PURE__ */ jsxs("p", { className: "mt-6 font-brand text-xl sm:text-2xl font-extrabold tracking-[0.26em] uppercase", children: [
+    /* @__PURE__ */ jsx("span", { className: "text-white", children: "A T T E" }),
+    /* @__PURE__ */ jsx("span", { className: "text-teal-300", children: " N I X" })
+  ] }),
+  /* @__PURE__ */ jsx("p", { className: "mt-1.5 text-xs text-blue-100/90 font-medium tracking-wide text-center", children: "Eta Helix \xB7 Sri Ramakrishna Engineering College (SREC)" }),
+  /* @__PURE__ */ jsx("div", { className: "mt-6 w-44 h-1.5 rounded-full bg-white/15 overflow-hidden", children: /* @__PURE__ */ jsx("div", { className: "h-full w-1/2 rounded-full bg-gradient-to-r from-teal-300 via-white to-teal-300 animate-pulse" }) }),
+  /* @__PURE__ */ jsx("p", { className: "mt-3 text-[11px] text-teal-200/90 tracking-wide", children: subtitle })
+] }), "AppIconLoadingScreen");
 export {
+  AppIconLoadingScreen,
   AttenixDuotoneTitle,
   BRAND_IMAGES,
   CenteredBrandLogoTrio,
@@ -196,5 +264,7 @@ export {
   SnrTrustLogo,
   SrecCampusPhoto,
   SrecLetterheadBanner,
-  SrecLogo
+  SrecLogo,
+  StudentAvatar,
+  inferStudentGender
 };

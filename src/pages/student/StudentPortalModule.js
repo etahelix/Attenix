@@ -32,6 +32,7 @@ import {
   getISTDateParts
 } from "../../lib/attendanceMath";
 import { EmptyState, PageHeader, StatCard, STATUS_META, StatusLabel } from "../../components/UI";
+import { StudentAvatar } from "../../components/BrandAssets";
 const DAY_NAMES = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 function useCurrentStudent() {
   const { effectiveStudentId, effectiveSectionId, isRealAdmin } = useAuth();
@@ -108,24 +109,33 @@ const StudentDashboardPage = /* @__PURE__ */ __name(() => {
   const activeDay = dayOfWeek >= 1 && dayOfWeek <= 6 ? dayOfWeek : 1;
   const todaySlots = timetables.filter((t) => t.sectionId === sectionId && t.dayOfWeek === activeDay && t.isActive).sort((a, b) => a.periodNumber - b.periodNumber);
   return /* @__PURE__ */ jsxs("div", { className: "space-y-6", children: [
-    /* @__PURE__ */ jsx(
-      PageHeader,
-      {
-        title: student ? `${student.name} \xB7 ${student.registerNumber}` : "Student Portal",
-        subtitle: `${cls?.name || ""} ${sec ? `\xB7 ${sec.name}` : ""} ${sem ? `\xB7 ${sem.name}` : ""} \xB7 Required threshold: ${settings.minAttendancePercent}%${overall.provisional ? " \xB7 Provisional counts active" : ""}`,
-        actions: /* @__PURE__ */ jsxs(
-          Link,
+    /* @__PURE__ */ jsxs("div", { className: "rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4", children: [
+      /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-4 min-w-0", children: [
+        /* @__PURE__ */ jsx(
+          StudentAvatar,
           {
-            to: "/student/calculator",
-            className: "inline-flex items-center gap-2 rounded-lg bg-[#0F294A] px-4 py-2 text-sm font-medium text-white hover:bg-[#173B69] whitespace-nowrap",
-            children: [
-              /* @__PURE__ */ jsx(Calculator, { className: "w-4 h-4" }),
-              "Attendance Calculator"
-            ]
+            name: student?.name || "",
+            gender: student?.gender || "",
+            className: "w-16 h-16 rounded-2xl object-cover border-2 border-[#0F294A]/20 dark:border-teal-500/30 shadow-sm shrink-0"
           }
-        )
-      }
-    ),
+        ),
+        /* @__PURE__ */ jsxs("div", { className: "min-w-0", children: [
+          /* @__PURE__ */ jsx("h1", { className: "font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-white truncate", children: student ? `${student.name} \xB7 ${student.registerNumber}` : "Student Portal" }),
+          /* @__PURE__ */ jsx("p", { className: "text-xs text-slate-500 dark:text-slate-400 mt-0.5", children: `${cls?.name || ""} ${sec ? `\xB7 ${sec.name}` : ""} ${sem ? `\xB7 ${sem.name}` : ""} \xB7 Required threshold: ${settings.minAttendancePercent}%${overall.provisional ? " \xB7 Provisional counts active" : ""}` })
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxs(
+        Link,
+        {
+          to: "/student/calculator",
+          className: "inline-flex items-center justify-center gap-2 rounded-lg bg-[#0F294A] px-4 py-2 text-sm font-medium text-white hover:bg-[#173B69] whitespace-nowrap shrink-0",
+          children: [
+            /* @__PURE__ */ jsx(Calculator, { className: "w-4 h-4" }),
+            "Attendance Calculator"
+          ]
+        }
+      )
+    ] }),
     !studentId && /* @__PURE__ */ jsx("div", { className: "rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 text-sm text-amber-800 dark:text-amber-200", children: "Your account is not linked to a Student Register Number yet. Ask your institution administrator to link your account in User Management." }),
     isShortage && /* @__PURE__ */ jsxs("div", { className: "rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3", children: [
       /* @__PURE__ */ jsxs("div", { className: "flex items-start gap-2.5 text-sm text-red-800 dark:text-red-200", children: [

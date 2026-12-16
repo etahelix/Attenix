@@ -22,6 +22,7 @@ import {
 } from "../../lib/importParser";
 import { computeAttendanceSummary, buildHolidayDateSet } from "../../lib/attendanceMath";
 import { ConfirmDialog, EmptyState, PageHeader } from "../../components/UI";
+import { StudentAvatar } from "../../components/BrandAssets";
 const AdminStudentListPage = /* @__PURE__ */ __name(() => {
   const [searchParams] = useSearchParams();
   const { students, departments, classes, sections, removeDoc } = useData();
@@ -153,12 +154,22 @@ const AdminStudentListPage = /* @__PURE__ */ __name(() => {
       ] }) }),
       /* @__PURE__ */ jsx("tbody", { className: "divide-y divide-slate-100 dark:divide-slate-800", children: filtered.map((stu) => /* @__PURE__ */ jsxs("tr", { className: "hover:bg-slate-50 dark:hover:bg-slate-800/40", children: [
         /* @__PURE__ */ jsx("td", { className: "py-3 px-4 font-mono font-medium", children: stu.registerNumber }),
-        /* @__PURE__ */ jsx("td", { className: "py-3 px-4 font-medium", children: /* @__PURE__ */ jsx(
+        /* @__PURE__ */ jsx("td", { className: "py-3 px-4 font-medium", children: /* @__PURE__ */ jsxs(
           Link,
           {
             to: `/admin/students/${stu.id}`,
-            className: "text-[#0F294A] dark:text-blue-400 hover:underline",
-            children: stu.name
+            className: "inline-flex items-center gap-2.5 text-[#0F294A] dark:text-blue-400 hover:underline",
+            children: [
+              /* @__PURE__ */ jsx(
+                StudentAvatar,
+                {
+                  name: stu.name,
+                  gender: stu.gender,
+                  className: "w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                }
+              ),
+              /* @__PURE__ */ jsx("span", { children: stu.name })
+            ]
           }
         ) }),
         /* @__PURE__ */ jsx("td", { className: "py-3 px-4", children: deptMap.get(stu.departmentId)?.code || stu.departmentId }),
@@ -233,6 +244,11 @@ const AdminStudentFormPage = /* @__PURE__ */ __name(({ mode }) => {
       showToast("Missing required fields", "error", "Register number, name, department, class, and section are required.");
       return;
     }
+    const cleanEmail = email.trim().toLowerCase();
+    if (cleanEmail && !cleanEmail.endsWith("@srec.ac.in")) {
+      showToast("Invalid student email", "error", "Only @srec.ac.in emails are allowed for students.");
+      return;
+    }
     setSaving(true);
     try {
       const cleanId = mode === "edit" && existing ? existing.id : `stu_${registerNumber.trim().replace(/[^a-zA-Z0-9_-]/g, "_")}`;
@@ -241,7 +257,7 @@ const AdminStudentFormPage = /* @__PURE__ */ __name(({ mode }) => {
         registerNumber: registerNumber.trim(),
         rollNumber: rollNumber.trim(),
         name: name.trim(),
-        email: email.trim(),
+        email: cleanEmail,
         departmentId,
         classId,
         sectionId,
@@ -464,31 +480,40 @@ const AdminStudentProfilePage = /* @__PURE__ */ __name(() => {
     );
   }
   return /* @__PURE__ */ jsxs("div", { className: "space-y-6", children: [
-    /* @__PURE__ */ jsx(
-      PageHeader,
-      {
-        title: student.name,
-        subtitle: `Register No: ${student.registerNumber} \xB7 ${departments.find((d) => d.id === student.departmentId)?.name || ""} \xB7 ${classes.find((c) => c.id === student.classId)?.name || ""} \xB7 ${sections.find((s) => s.id === student.sectionId)?.name || ""}`,
-        actions: /* @__PURE__ */ jsxs(Fragment, { children: [
-          /* @__PURE__ */ jsx(
-            Link,
-            {
-              to: `/admin/attendance/student/${student.id}`,
-              className: "rounded-lg border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-xs font-medium",
-              children: "Full Attendance Log"
-            }
-          ),
-          /* @__PURE__ */ jsx(
-            Link,
-            {
-              to: `/admin/students/${student.id}/edit`,
-              className: "rounded-lg bg-[#0F294A] px-3.5 py-2 text-xs font-medium text-white",
-              children: "Edit Profile"
-            }
-          )
+    /* @__PURE__ */ jsxs("div", { className: "rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4", children: [
+      /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-4 min-w-0", children: [
+        /* @__PURE__ */ jsx(
+          StudentAvatar,
+          {
+            name: student.name,
+            gender: student.gender,
+            className: "w-16 h-16 rounded-2xl object-cover border-2 border-[#0F294A]/20 dark:border-teal-500/30 shadow-sm shrink-0"
+          }
+        ),
+        /* @__PURE__ */ jsxs("div", { className: "min-w-0", children: [
+          /* @__PURE__ */ jsx("h1", { className: "font-display text-xl font-bold text-slate-900 dark:text-white truncate", children: student.name }),
+          /* @__PURE__ */ jsx("p", { className: "text-xs text-slate-500 dark:text-slate-400 mt-0.5", children: `Register No: ${student.registerNumber} \xB7 ${departments.find((d) => d.id === student.departmentId)?.name || ""} \xB7 ${classes.find((c) => c.id === student.classId)?.name || ""} \xB7 ${sections.find((s) => s.id === student.sectionId)?.name || ""}` })
         ] })
-      }
-    ),
+      ] }),
+      /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-2 shrink-0", children: [
+        /* @__PURE__ */ jsx(
+          Link,
+          {
+            to: `/admin/attendance/student/${student.id}`,
+            className: "rounded-lg border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-xs font-medium",
+            children: "Full Attendance Log"
+          }
+        ),
+        /* @__PURE__ */ jsx(
+          Link,
+          {
+            to: `/admin/students/${student.id}/edit`,
+            className: "rounded-lg bg-[#0F294A] px-3.5 py-2 text-xs font-medium text-white",
+            children: "Edit Profile"
+          }
+        )
+      ] })
+    ] }),
     /* @__PURE__ */ jsxs("div", { className: "grid sm:grid-cols-4 gap-4", children: [
       /* @__PURE__ */ jsxs("div", { className: "rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4", children: [
         /* @__PURE__ */ jsx("p", { className: "text-xs text-slate-500", children: "Overall Attendance" }),

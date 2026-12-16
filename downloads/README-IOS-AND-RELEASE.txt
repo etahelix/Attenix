@@ -1,5 +1,5 @@
 ATTENIX · Sri Ramakrishna Engineering College (SREC)
-Built by Eta Helix · Surya Narayanan K S (https://github.com/Surya-Narayanan-K-S)
+Built by Eta Helix · Surya Narayanan K S & Co-Developer Nithin Annamalai R (https://github.com/Surya-Narayanan-K-S)
 
 Single All-in-One Deployment Zip:
 - ../attenix-all-in-one.zip

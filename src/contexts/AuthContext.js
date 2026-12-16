@@ -48,7 +48,7 @@ const AuthProvider = /* @__PURE__ */ __name(({ children }) => {
       adminExists = false;
     }
     const adminFlag = isBootstrapAdmin || adminExists;
-    if (!adminFlag && !isPasswordProvider && (oauthIntent === "student" || onStudentRoute) && !email.endsWith(ALLOWED_STUDENT_DOMAIN)) {
+    if (!adminFlag && (oauthIntent === "student" || onStudentRoute) && !email.endsWith(ALLOWED_STUDENT_DOMAIN)) {
       if (typeof window !== "undefined") {
         window.localStorage.removeItem(OAUTH_ROLE_STORAGE_KEY);
       }
@@ -57,7 +57,7 @@ const AuthProvider = /* @__PURE__ */ __name(({ children }) => {
       setProfile(null);
       setIsRealAdmin(false);
       setAuthError(
-        `Student sign-in requires an official ${ALLOWED_STUDENT_DOMAIN} Google account. You signed in with ${email}.`
+        `Only ${ALLOWED_STUDENT_DOMAIN} emails are allowed for students. You attempted sign-in with ${email}.`
       );
       return;
     }
@@ -123,12 +123,12 @@ const AuthProvider = /* @__PURE__ */ __name(({ children }) => {
         window.localStorage.removeItem(OAUTH_ROLE_STORAGE_KEY);
       }
       const fb = buildFallbackProfile();
-      if (!adminFlag && !isPasswordProvider && fb.role === "student" && !email.endsWith(ALLOWED_STUDENT_DOMAIN)) {
+      if (!adminFlag && fb.role === "student" && !email.endsWith(ALLOWED_STUDENT_DOMAIN)) {
         await logOut();
         setAuthUser(null);
         setProfile(null);
         setAuthError(
-          `Student sign-in is restricted to official ${ALLOWED_STUDENT_DOMAIN} Google accounts.`
+          `Only ${ALLOWED_STUDENT_DOMAIN} emails are allowed for students.`
         );
         return;
       }
@@ -146,7 +146,7 @@ const AuthProvider = /* @__PURE__ */ __name(({ children }) => {
       }
       if (userRow) {
         const existing = toCamelRow(userRow);
-        if (!adminFlag && !isPasswordProvider && existing.role === "student" && !email.endsWith(ALLOWED_STUDENT_DOMAIN)) {
+        if (!adminFlag && existing.role === "student" && !email.endsWith(ALLOWED_STUDENT_DOMAIN)) {
           if (typeof window !== "undefined") {
             window.localStorage.removeItem(OAUTH_ROLE_STORAGE_KEY);
           }
@@ -155,7 +155,7 @@ const AuthProvider = /* @__PURE__ */ __name(({ children }) => {
           setProfile(null);
           setIsRealAdmin(false);
           setAuthError(
-            `Student sign-in is restricted to official ${ALLOWED_STUDENT_DOMAIN} Google accounts.`
+            `Only ${ALLOWED_STUDENT_DOMAIN} emails are allowed for students.`
           );
           return;
         }
@@ -167,7 +167,7 @@ const AuthProvider = /* @__PURE__ */ __name(({ children }) => {
         }
       } else {
         const candidate = buildFallbackProfile();
-        if (!adminFlag && !isPasswordProvider && candidate.role === "student" && !email.endsWith(ALLOWED_STUDENT_DOMAIN)) {
+        if (!adminFlag && candidate.role === "student" && !email.endsWith(ALLOWED_STUDENT_DOMAIN)) {
           if (typeof window !== "undefined") {
             window.localStorage.removeItem(OAUTH_ROLE_STORAGE_KEY);
           }
@@ -176,7 +176,7 @@ const AuthProvider = /* @__PURE__ */ __name(({ children }) => {
           setProfile(null);
           setIsRealAdmin(false);
           setAuthError(
-            `Student sign-in is restricted to official ${ALLOWED_STUDENT_DOMAIN} Google accounts.`
+            `Only ${ALLOWED_STUDENT_DOMAIN} emails are allowed for students.`
           );
           return;
         }

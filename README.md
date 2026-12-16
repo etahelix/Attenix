@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="src/assets/images/eta-helix-logo.png" alt="Eta Helix Logo" width="110" />
-&nbsp;&nbsp;&nbsp;&nbsp;
 <img src="src/assets/images/srec-logo.png" alt="Sri Ramakrishna Engineering College (SREC) Logo" width="110" />
+&nbsp;&nbsp;&nbsp;&nbsp;
+<img src="src/assets/images/eta-helix-logo.png" alt="Eta Helix Logo" width="124" />
 &nbsp;&nbsp;&nbsp;&nbsp;
 <img src="src/assets/images/snr-trust-logo.png" alt="SNR Sons Charitable Trust Logo" width="110" />
 
@@ -10,7 +10,7 @@
 
 ### Every Student. Every Period. Every Day.
 
-**A product by [Eta Helix](https://github.com/Surya-Narayanan-K-S) · Built by Surya Narayanan K S for Sri Ramakrishna Engineering College (SREC), Coimbatore**
+**A product by [Eta Helix](https://github.com/Surya-Narayanan-K-S) · Built by Surya Narayanan K S & Co-Developer Nithin Annamalai R for Sri Ramakrishna Engineering College (SREC), Coimbatore**
 
 [![JavaScript](https://img.shields.io/badge/Codebase-Pure%20JavaScript%20(.js)-F7DF1E?style=for-the-badge&logo=javascript&logoColor=000000)](src/main.js)
 [![Platform](https://img.shields.io/badge/Platform-Web%20%7C%20Android%20APK%20%7C%20iOS-0F294A?style=for-the-badge)](downloads/)
@@ -87,7 +87,7 @@ adb install -r downloads/attenix-srec-android.apk
 <div align="center">
   <img src="src/assets/images/eta-helix-logo.png" alt="Eta Helix" width="72" />
   <br />
-  <strong>Eta Helix</strong> · Engineered by <strong>Surya Narayanan K S</strong>
+  <strong>Eta Helix</strong> · Engineered by <strong>Surya Narayanan K S</strong> &amp; Co-Developer <strong>Nithin Annamalai R</strong>
   <br />
   <a href="https://github.com/Surya-Narayanan-K-S">https://github.com/Surya-Narayanan-K-S</a>
 </div>

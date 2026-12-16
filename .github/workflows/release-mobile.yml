@@ -29,10 +29,8 @@ jobs:
           npm ci
           npx vitest run
 
-      - name: Build production web bundle & GoDaddy dist.zip
-        run: |
-          npm run build
-          cd dist && zip -r ../dist.zip .
+      - name: Build production web bundle
+        run: npm run build
 
       - name: Sync Capacitor Android & build APK
         run: |
@@ -43,14 +41,14 @@ jobs:
 
       - name: Prepare downloadable artifacts
         run: |
-          mkdir -p release-assets cpanel-stage/downloads cpanel-stage/supabase
+          mkdir -p release-assets cpanel-stage/downloads/ios cpanel-stage/supabase
           cp -r dist/. cpanel-stage/
-          cp dist.zip release-assets/attenix-godaddy-dist.zip
           cp android/app/build/outputs/apk/debug/app-debug.apk release-assets/attenix-srec-android.apk
           cp android/app/build/outputs/apk/debug/app-debug.apk cpanel-stage/downloads/attenix-srec-android.apk
-          cp dist.zip cpanel-stage/downloads/attenix-godaddy-dist.zip
+          cp -r ios/. cpanel-stage/downloads/ios/
+          cp downloads/README-IOS-AND-RELEASE.txt cpanel-stage/downloads/
           cp supabase/*.sql cpanel-stage/supabase/
-          (cd cpanel-stage && zip -r ../release-assets/attenix-cpanel-all-in-one.zip .)
+          (cd cpanel-stage && zip -r ../release-assets/attenix-all-in-one.zip .)
           if [ -f android/app/build/outputs/apk/release/app-release-unsigned.apk ]; then
             cp android/app/build/outputs/apk/release/app-release-unsigned.apk release-assets/attenix-srec-android-release-unsigned.apk
           fi
@@ -112,13 +110,12 @@ jobs:
           name: "ATTENIX SREC Release (${{ env.RELEASE_TAG }})"
           body: |
             ATTENIX · Sri Ramakrishna Engineering College (SREC)
-            Built by Eta Helix · Surya Narayanan K S (https://github.com/Surya-Narayanan-K-S)
+            Built by Eta Helix · Surya Narayanan K S & Co-Developer Nithin Annamalai R (https://github.com/Surya-Narayanan-K-S)
 
             Includes:
             - `attenix-srec-android.apk` (Android APK)
             - `attenix-srec-ios-unsigned.ipa` (iOS IPA built on macOS Xcode)
-            - `attenix-godaddy-dist.zip` (GoDaddy static web bundle)
-            - `attenix-cpanel-all-in-one.zip` (All-in-One cPanel deployment zip)
+            - `attenix-all-in-one.zip` (Single GoDaddy / cPanel all-in-one bundle)
           files: |
             artifacts/web-and-android-assets/*
             artifacts/ios-ipa-asset/*

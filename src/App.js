@@ -1,11 +1,13 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
+import { useEffect, useState } from "react";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AppIconLoadingScreen } from "./components/BrandAssets";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { PortalLayout } from "./components/PortalLayout";
 import { LoadingSkeleton } from "./components/UI";
@@ -100,7 +102,7 @@ const ProtectedPortalRoute = /* @__PURE__ */ __name(({ allowedRoles, children })
   const { authReady, authUser, profile, effectiveRole, isRealAdmin } = useAuth();
   const { settings } = useData();
   if (!authReady) {
-    return /* @__PURE__ */ jsx("div", { className: "p-8 max-w-4xl mx-auto", children: /* @__PURE__ */ jsx(LoadingSkeleton, { rows: 6 }) });
+    return /* @__PURE__ */ jsx(AppIconLoadingScreen, { subtitle: "Verifying Institutional Session..." });
   }
   const isAuthenticated = Boolean(authUser) && isEligibleAuthUser(authUser) && Boolean(profile);
   if (!isAuthenticated) {
@@ -121,15 +123,27 @@ const ProtectedPortalRoute = /* @__PURE__ */ __name(({ allowedRoles, children })
 const AuthRequiredStandalone = /* @__PURE__ */ __name(({ children }) => {
   const { authReady, authUser } = useAuth();
   if (!authReady) {
-    return /* @__PURE__ */ jsx("div", { className: "p-8 max-w-xl mx-auto", children: /* @__PURE__ */ jsx(LoadingSkeleton, { rows: 4 }) });
+    return /* @__PURE__ */ jsx(AppIconLoadingScreen, { subtitle: "Verifying Institutional Session..." });
   }
   if (!authUser) {
     return /* @__PURE__ */ jsx(Navigate, { to: "/login", replace: true });
   }
   return /* @__PURE__ */ jsx(Fragment, { children });
 }, "AuthRequiredStandalone");
+function AppSplashGate({ children }) {
+  const [bootSplash, setBootSplash] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setBootSplash(false), 950);
+    return () => clearTimeout(timer);
+  }, []);
+  if (bootSplash) {
+    return /* @__PURE__ */ jsx(AppIconLoadingScreen, { subtitle: "Starting A T T E N I X..." });
+  }
+  return children;
+}
+__name(AppSplashGate, "AppSplashGate");
 function App() {
-  return /* @__PURE__ */ jsx(ErrorBoundary, { children: /* @__PURE__ */ jsx(ThemeProvider, { children: /* @__PURE__ */ jsx(ToastProvider, { children: /* @__PURE__ */ jsx(AuthProvider, { children: /* @__PURE__ */ jsx(DataProvider, { children: /* @__PURE__ */ jsx(BrowserRouter, { children: /* @__PURE__ */ jsxs(Routes, { children: [
+  return /* @__PURE__ */ jsx(ErrorBoundary, { children: /* @__PURE__ */ jsx(ThemeProvider, { children: /* @__PURE__ */ jsx(ToastProvider, { children: /* @__PURE__ */ jsx(AuthProvider, { children: /* @__PURE__ */ jsx(DataProvider, { children: /* @__PURE__ */ jsx(AppSplashGate, { children: /* @__PURE__ */ jsx(BrowserRouter, { children: /* @__PURE__ */ jsxs(Routes, { children: [
     /* @__PURE__ */ jsx(Route, { path: "/", element: /* @__PURE__ */ jsx(LandingPage, {}) }),
     /* @__PURE__ */ jsx(Route, { path: "/login", element: /* @__PURE__ */ jsx(LoginPortalPage, {}) }),
     /* @__PURE__ */ jsx(Route, { path: "/login/admin", element: /* @__PURE__ */ jsx(LoginPortalPage, { forcedRole: "admin" }) }),
@@ -908,7 +922,7 @@ function App() {
       }
     ),
     /* @__PURE__ */ jsx(Route, { path: "*", element: /* @__PURE__ */ jsx(NotFoundPage, {}) })
-  ] }) }) }) }) }) }) });
+  ] }) }) }) }) }) }) }) });
 }
 __name(App, "App");
 export {

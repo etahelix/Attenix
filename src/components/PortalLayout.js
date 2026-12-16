@@ -39,7 +39,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useData } from "../contexts/DataContext";
 import { useTheme } from "../contexts/ThemeContext";
 import { OfflineIndicator, PWAInstallButton } from "./PWAComponents";
-import { AttenixDuotoneTitle, EtaHelixAttribution, EtaHelixLogo, SrecLogo } from "./BrandAssets";
+import { AttenixDuotoneTitle, EtaHelixAttribution, EtaHelixLogo, SrecLogo, StudentAvatar } from "./BrandAssets";
 const ADMIN_NAV = [
   { label: "Dashboard", to: "/admin/dashboard", icon: LayoutDashboard },
   { label: "Students", to: "/admin/students", icon: GraduationCap },
@@ -148,7 +148,7 @@ const PortalLayout = /* @__PURE__ */ __name(({ children }) => {
                   /* @__PURE__ */ jsx("span", { className: "text-white", children: "A T T E" }),
                   /* @__PURE__ */ jsx("span", { className: "text-teal-300", children: " N I X" })
                 ] }),
-                /* @__PURE__ */ jsx("span", { className: "text-[10px] text-slate-300 whitespace-nowrap block truncate", children: "Eta Helix \xB7 Surya Narayanan K S" })
+                /* @__PURE__ */ jsx("span", { className: "text-[10px] text-slate-300 whitespace-nowrap block truncate", children: "Eta Helix · SREC" })
               ] })
             ] }),
             /* @__PURE__ */ jsx(
@@ -417,7 +417,14 @@ const PortalLayout = /* @__PURE__ */ __name(({ children }) => {
                 },
                 className: "flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800",
                 children: [
-                  /* @__PURE__ */ jsx("span", { className: "w-6 h-6 rounded bg-[#0F294A] text-white flex items-center justify-center text-[11px] font-semibold", children: (previewOverride?.displayName || profile?.displayName || "U").slice(0, 1).toUpperCase() }),
+                  role === "student" ? /* @__PURE__ */ jsx(
+                    StudentAvatar,
+                    {
+                      name: previewOverride?.displayName || profile?.displayName || "",
+                      gender: profile?.gender || "",
+                      className: "w-6 h-6 rounded-full object-cover border border-slate-300 dark:border-slate-600 shrink-0"
+                    }
+                  ) : /* @__PURE__ */ jsx("span", { className: "w-6 h-6 rounded bg-[#0F294A] text-white flex items-center justify-center text-[11px] font-semibold", children: (previewOverride?.displayName || profile?.displayName || "U").slice(0, 1).toUpperCase() }),
                   /* @__PURE__ */ jsx("span", { className: "hidden sm:inline max-w-[120px] truncate", children: previewOverride?.displayName || profile?.displayName || "Account" })
                 ]
               }

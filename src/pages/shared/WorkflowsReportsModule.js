@@ -29,7 +29,7 @@ import {
 } from "../../lib/attendanceMath";
 import { exportToCSV, exportToExcel, exportToPDF } from "../../lib/reportExport";
 import { hashSecretSha256, provisionEmailPasswordAccount } from "../../lib/supabase";
-import { SrecLetterheadBanner } from "../../components/BrandAssets";
+import { SrecLetterheadBanner, StudentAvatar } from "../../components/BrandAssets";
 import { EmptyState, PageHeader, StatCard, StatusLabel } from "../../components/UI";
 import academicPortrait from "../../assets/images/academic_portrait_1797396224156.jpg";
 const REPORT_TYPES = [
@@ -2082,7 +2082,14 @@ const ProfileSettingsHelpPage = /* @__PURE__ */ __name(({ portal, section }) => 
   return /* @__PURE__ */ jsxs("div", { className: "space-y-5 max-w-2xl", children: [
     /* @__PURE__ */ jsx(PageHeader, { title: "My Profile", subtitle: `Portal Role: ${portal.toUpperCase()}` }),
     /* @__PURE__ */ jsxs("div", { className: "rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 flex flex-col sm:flex-row gap-6 items-start", children: [
-      /* @__PURE__ */ jsx(
+      portal === "student" ? /* @__PURE__ */ jsx(
+        StudentAvatar,
+        {
+          name: displayName || profile?.displayName || "",
+          gender: profile?.gender || "",
+          className: "w-24 h-24 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0 shadow-sm"
+        }
+      ) : /* @__PURE__ */ jsx(
         "img",
         {
           src: academicPortrait,

@@ -1,6 +1,6 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
-import { jsx, jsxs } from "react/jsx-runtime";
+import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, GraduationCap, KeyRound, Shield, Users } from "lucide-react";
@@ -136,6 +136,10 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
     let resolvedEmail = trimmed;
     if (selectedRole === "student") {
       resolvedEmail = trimmed.includes("@") ? trimmed.toLowerCase() : `${trimmed.toLowerCase()}@srec.ac.in`;
+      if (!resolvedEmail.endsWith("@srec.ac.in")) {
+        setErrorMsg("Only @srec.ac.in emails are allowed for students. Other email domains are blocked.");
+        return;
+      }
     } else if (selectedRole === "admin") {
       resolvedEmail = !trimmed.includes("@") && trimmed.toLowerCase() === "admin" ? INSTITUTION_ADMIN_EMAIL : trimmed.toLowerCase();
       if (!verifyEnvMasterKey(masterKey)) {
@@ -253,36 +257,67 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
       /* @__PURE__ */ jsxs("div", { className: "p-4 sm:p-7", children: [
         /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between", children: [
           /* @__PURE__ */ jsx(Link, { to: "/", className: "font-display text-sm font-bold tracking-[0.18em] text-[#0F294A] dark:text-white", children: "A T T E N I X PORTAL" }),
-          /* @__PURE__ */ jsx(Link, { to: "/help", className: "text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white", children: "Help" })
+          /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-3", children: [
+            forcedRole && /* @__PURE__ */ jsx(Link, { to: "/login", className: "text-xs font-medium text-[#0F294A] dark:text-blue-400 hover:underline", children: "\u2190 Change Role" }),
+            /* @__PURE__ */ jsx(Link, { to: "/help", className: "text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white", children: "Help" })
+          ] })
         ] }),
-        !forcedRole && /* @__PURE__ */ jsx("div", { className: "mt-5 grid grid-cols-3 gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800", children: [
-          { id: "teacher", label: "Teacher", icon: Users },
-          { id: "student", label: "Student", icon: GraduationCap },
-          { id: "admin", label: "Admin", icon: Shield }
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const active = selectedRole === tab.id;
-          return /* @__PURE__ */ jsxs(
-            "button",
+        !forcedRole ? /* @__PURE__ */ jsxs("div", { className: "mt-5 space-y-4", children: [
+          /* @__PURE__ */ jsxs("div", { children: [
+            /* @__PURE__ */ jsx("h1", { className: "font-display text-xl font-bold text-slate-900 dark:text-white", children: "Who is signing in?" }),
+            /* @__PURE__ */ jsx("p", { className: "mt-1 text-xs text-slate-500 dark:text-slate-400", children: "Select Student, Teacher, or Admin first to open your dedicated sign-in portal." })
+          ] }),
+          /* @__PURE__ */ jsx("div", { className: "space-y-2.5", children: [
             {
-              type: "button",
-              onClick: () => {
-                setSelectedRole(tab.id);
-                setErrorMsg("");
-                setAdminSetupMode(false);
-                clearAuthError();
-              },
-              className: `flex items-center justify-center gap-1.5 rounded-md py-2 text-xs font-medium transition-colors ${active ? "bg-white dark:bg-slate-900 text-[#0F294A] dark:text-white shadow-sm" : "text-slate-600 dark:text-slate-400 hover:text-slate-900"}`,
-              children: [
-                /* @__PURE__ */ jsx(Icon, { className: "w-3.5 h-3.5" }),
-                /* @__PURE__ */ jsx("span", { children: tab.label })
-              ]
+              id: "student",
+              title: "Student",
+              desc: "Official @srec.ac.in Google Workspace sign-in & attendance portal",
+              icon: GraduationCap,
+              accent: "border-teal-200 dark:border-teal-800/70 hover:border-teal-500 bg-teal-50/40 dark:bg-teal-950/20"
             },
-            tab.id
-          );
-        }) }),
-        /* @__PURE__ */ jsx("h1", { className: "mt-5 font-display text-xl font-bold text-slate-900 dark:text-white", children: meta.title }),
-        /* @__PURE__ */ jsx("p", { className: "mt-1 text-xs text-slate-500 dark:text-slate-400", children: meta.subtitle }),
+            {
+              id: "teacher",
+              title: "Teacher / Faculty",
+              desc: "Subject teacher attendance registers, live period sync & reports",
+              icon: Users,
+              accent: "border-blue-200 dark:border-blue-800/70 hover:border-[#0F294A] bg-blue-50/40 dark:bg-blue-950/20"
+            },
+            {
+              id: "admin",
+              title: "Administrator",
+              desc: "Institutional control console with Admin credentials & Master Key",
+              icon: Shield,
+              accent: "border-slate-200 dark:border-slate-700 hover:border-slate-500 bg-slate-50 dark:bg-slate-800/60"
+            }
+          ].map((item) => {
+            const Icon = item.icon;
+            return /* @__PURE__ */ jsxs(
+              "button",
+              {
+                type: "button",
+                onClick: () => {
+                  setErrorMsg("");
+                  clearAuthError();
+                  navigate(`/login/${item.id}`);
+                },
+                className: `w-full flex items-center justify-between gap-3 rounded-xl border p-4 text-left transition-all hover:-translate-y-0.5 shadow-sm ${item.accent}`,
+                children: [
+                  /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-3 min-w-0", children: [
+                    /* @__PURE__ */ jsx("div", { className: "w-10 h-10 rounded-lg bg-[#0F294A] text-white flex items-center justify-center shrink-0", children: /* @__PURE__ */ jsx(Icon, { className: "w-5 h-5" }) }),
+                    /* @__PURE__ */ jsxs("div", { className: "min-w-0", children: [
+                      /* @__PURE__ */ jsx("p", { className: "font-display text-sm font-bold text-slate-900 dark:text-white", children: item.title }),
+                      /* @__PURE__ */ jsx("p", { className: "text-[11px] text-slate-600 dark:text-slate-300 mt-0.5", children: item.desc })
+                    ] })
+                  ] }),
+                  /* @__PURE__ */ jsx("span", { className: "text-xs font-semibold text-[#0F294A] dark:text-teal-300 shrink-0", children: "Continue \u2192" })
+                ]
+              },
+              item.id
+            );
+          }) })
+        ] }) : /* @__PURE__ */ jsxs(Fragment, { children: [
+          /* @__PURE__ */ jsx("h1", { className: "mt-5 font-display text-xl font-bold text-slate-900 dark:text-white", children: meta.title }),
+          /* @__PURE__ */ jsx("p", { className: "mt-1 text-xs text-slate-500 dark:text-slate-400", children: meta.subtitle }),
         errorMsg && /* @__PURE__ */ jsxs("div", { className: "mt-4 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 p-3 text-xs text-red-700 dark:text-red-300 space-y-1.5", children: [
           /* @__PURE__ */ jsx("p", { children: errorMsg }),
           (errorMsg.toLowerCase().includes("redirect") || errorMsg.toLowerCase().includes("oauth") || errorMsg.toLowerCase().includes("invalid")) && /* @__PURE__ */ jsxs("div", { className: "mt-2 rounded border border-red-200/80 dark:border-red-900 bg-white/80 dark:bg-slate-900/70 p-2 text-[11px] text-slate-700 dark:text-slate-300 space-y-1", children: [
@@ -506,7 +541,8 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
           /* @__PURE__ */ jsx("span", { className: "font-mono font-semibold", children: "admin" }),
           " with password and Master Key verification. Configure or rotate the Master Key under Admin \u2192 Profile."
         ] }),
-        selectedRole === "teacher" && /* @__PURE__ */ jsx("p", { className: "mt-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-3 text-[11px] text-slate-600 dark:text-slate-300", children: "Faculty accounts (username/email and password) are created and managed exclusively by the Main Administrator under Admin \u2192 User Management." }),
+        selectedRole === "teacher" && /* @__PURE__ */ jsx("p", { className: "mt-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-3 text-[11px] text-slate-600 dark:text-slate-300", children: "Faculty accounts (username/email and password) are created and managed exclusively by the Main Administrator under Admin \u2192 User Management." })
+        ] }),
         /* @__PURE__ */ jsxs("div", { className: "mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500", children: [
           /* @__PURE__ */ jsx(EtaHelixAttribution, {}),
           /* @__PURE__ */ jsxs("div", { className: "flex gap-3", children: [
