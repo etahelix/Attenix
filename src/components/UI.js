@@ -60,19 +60,25 @@ const STATUS_META = {
     border: "border-slate-700 dark:border-slate-600"
   }
 };
-const PageHeader = /* @__PURE__ */ __name(({ title, subtitle, actions }) => /* @__PURE__ */ jsxs("div", { className: "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200 dark:border-slate-800 animate-fade-up min-w-0", children: [
+const PageHeader = /* @__PURE__ */ __name(({ title, subtitle, actions }) => /* @__PURE__ */ jsxs("div", { className: "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-slate-200/80 dark:border-slate-800/80 animate-fade-up min-w-0", children: [
   /* @__PURE__ */ jsxs("div", { className: "min-w-0", children: [
-    /* @__PURE__ */ jsx("h1", { className: "text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 break-words", children: title }),
+    /* @__PURE__ */ jsx("h1", { className: "font-brand text-xl sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-[#0F294A] via-blue-700 to-teal-600 dark:from-white dark:via-cyan-200 dark:to-teal-300 bg-clip-text text-transparent break-words", children: title }),
     subtitle && /* @__PURE__ */ jsx("p", { className: "mt-1 text-xs sm:text-sm text-slate-600 dark:text-slate-400 break-words", children: subtitle })
   ] }),
   actions && /* @__PURE__ */ jsx("div", { className: "flex flex-wrap items-center gap-2 shrink-0 max-w-full", children: actions })
 ] }), "PageHeader");
 const StatCard = /* @__PURE__ */ __name(({ label, value, hint, tone = "default" }) => {
-  const toneText = tone === "success" ? "text-emerald-700 dark:text-emerald-400" : tone === "warning" ? "text-amber-700 dark:text-amber-400" : tone === "danger" ? "text-red-700 dark:text-red-400" : "text-slate-900 dark:text-slate-100";
-  return /* @__PURE__ */ jsxs("div", { className: "min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 sm:p-4 animate-fade-up animate-card-hover", children: [
-    /* @__PURE__ */ jsx("p", { className: "text-xs font-medium text-slate-500 dark:text-slate-400 truncate", children: label }),
-    /* @__PURE__ */ jsx("p", { className: `mt-1.5 text-xl sm:text-2xl font-semibold tabular-nums ${toneText}`, children: value }),
-    hint && /* @__PURE__ */ jsx("p", { className: "mt-1 text-xs text-slate-500 dark:text-slate-400 truncate", children: hint })
+  const toneText = tone === "success" ? "text-emerald-700 dark:text-emerald-300" : tone === "warning" ? "text-amber-600 dark:text-amber-300" : tone === "danger" ? "text-rose-700 dark:text-rose-300" : "text-[#0F294A] dark:text-cyan-200";
+  const toneBar = tone === "success" ? "from-emerald-500 to-teal-500" : tone === "warning" ? "from-amber-500 to-orange-500" : tone === "danger" ? "from-rose-500 to-red-600" : "from-[#0F294A] via-blue-600 to-teal-500";
+  const toneDot = tone === "success" ? "bg-emerald-500" : tone === "warning" ? "bg-amber-500" : tone === "danger" ? "bg-rose-500" : "bg-teal-500";
+  return /* @__PURE__ */ jsxs("div", { className: "relative min-w-0 overflow-hidden rounded-2xl attenix-glass-card p-3.5 sm:p-4 animate-fade-up animate-card-hover", children: [
+    /* @__PURE__ */ jsx("div", { className: `absolute top-0 inset-x-0 h-1 bg-gradient-to-r ${toneBar}` }),
+    /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between gap-2 pt-0.5", children: [
+      /* @__PURE__ */ jsx("p", { className: "text-xs font-semibold text-slate-600 dark:text-slate-300 truncate", children: label }),
+      /* @__PURE__ */ jsx("span", { className: `w-2 h-2 rounded-full ${toneDot} shrink-0` })
+    ] }),
+    /* @__PURE__ */ jsx("p", { className: `mt-1.5 font-brand text-xl sm:text-2xl font-extrabold tabular-nums ${toneText}`, children: value }),
+    hint && /* @__PURE__ */ jsx("p", { className: "mt-1 text-[11px] text-slate-500 dark:text-slate-400 truncate", children: hint })
   ] });
 }, "StatCard");
 const EmptyState = /* @__PURE__ */ __name(({ title, description, action }) => /* @__PURE__ */ jsxs("div", { className: "rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-10 text-center", children: [

@@ -283,11 +283,12 @@ const TeacherDashboardPage = /* @__PURE__ */ __name(() => {
   ).length;
   return /* @__PURE__ */ jsxs("div", { className: "space-y-6", children: [
     /* @__PURE__ */ jsx(SrecLetterheadBanner, {}),
-    /* @__PURE__ */ jsxs("div", { className: "rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900 grid md:grid-cols-12", children: [
+    /* @__PURE__ */ jsxs("div", { className: "rounded-2xl attenix-glass-card overflow-hidden grid md:grid-cols-12 animate-fade-up", children: [
       /* @__PURE__ */ jsx("div", { className: "md:col-span-4 min-w-0 h-32 md:h-auto", children: /* @__PURE__ */ jsx(SrecCampusPhoto, { className: "w-full h-full object-cover" }) }),
-      /* @__PURE__ */ jsxs("div", { className: "md:col-span-8 min-w-0 p-4 flex flex-col justify-center", children: [
-        /* @__PURE__ */ jsx("p", { className: "text-xs font-semibold uppercase tracking-wide text-[#0F294A] dark:text-blue-400", children: "Sri Ramakrishna Engineering College \xB7 Faculty Workspace" }),
-        /* @__PURE__ */ jsx("p", { className: "mt-1 text-xs text-slate-600 dark:text-slate-300", children: "Mark period-wise P / A / OD / Sus attendance registers, monitor pending periods, and generate Roll Number reports." })
+      /* @__PURE__ */ jsxs("div", { className: "md:col-span-8 min-w-0 p-4 sm:p-5 flex flex-col justify-center gap-1.5", children: [
+        /* @__PURE__ */ jsx("span", { className: "inline-flex w-fit items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-gradient-to-r from-[#0F294A] to-teal-600 text-white", children: "Faculty Portal \xB7 SREC EEE" }),
+        /* @__PURE__ */ jsx("p", { className: "text-sm font-bold text-[#0F294A] dark:text-cyan-200", children: "Sri Ramakrishna Engineering College \xB7 Faculty Workspace" }),
+        /* @__PURE__ */ jsx("p", { className: "text-xs text-slate-600 dark:text-slate-300 leading-relaxed", children: "Mark period-wise P / A / OD / Sus attendance registers synced to your staff timetable, track cumulative percentages, and export reports." })
       ] })
     ] }),
     /* @__PURE__ */ jsx(
@@ -300,7 +301,7 @@ const TeacherDashboardPage = /* @__PURE__ */ __name(() => {
             Link,
             {
               to: "/teacher/attendance/register",
-              className: "inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap",
+              className: "inline-flex items-center gap-2 rounded-full attenix-glass-card px-4 py-2 text-xs font-semibold hover:scale-[1.02] transition-transform whitespace-nowrap",
               children: "Mark Attendance Register"
             }
           ),
@@ -308,7 +309,7 @@ const TeacherDashboardPage = /* @__PURE__ */ __name(() => {
             Link,
             {
               to: `/teacher/attendance/mark/${activeSession.id}`,
-              className: "inline-flex items-center gap-2 rounded-lg bg-[#0F294A] px-4 py-2 text-sm font-medium text-white hover:bg-[#173B69] whitespace-nowrap",
+              className: "inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#0F294A] via-blue-700 to-teal-600 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-md hover:shadow-lg hover:scale-[1.02] transition-all whitespace-nowrap",
               children: [
                 /* @__PURE__ */ jsx(CheckCircle2, { className: "w-4 h-4" }),
                 "Mark Period ",
@@ -320,8 +321,8 @@ const TeacherDashboardPage = /* @__PURE__ */ __name(() => {
         ] })
       }
     ),
-    !teacherId && /* @__PURE__ */ jsx("div", { className: "rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 text-sm text-amber-800 dark:text-amber-200", children: "Your user account is not yet linked to a Faculty profile. Ask your Administrator in User Management to assign your Teacher ID." }),
-    /* @__PURE__ */ jsx("div", { className: "rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5", children: /* @__PURE__ */ jsxs("div", { className: "flex flex-col md:flex-row md:items-center justify-between gap-4", children: [
+    !teacherId && /* @__PURE__ */ jsx("div", { className: "rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 text-sm text-amber-800 dark:text-amber-200", children: "Your user account is not yet linked to a Faculty profile. Ask your Administrator in User Management to assign your Teacher ID." }),
+    /* @__PURE__ */ jsx("div", { className: "rounded-2xl attenix-glass-card p-5 animate-fade-up", children: /* @__PURE__ */ jsxs("div", { className: "flex flex-col md:flex-row md:items-center justify-between gap-4", children: [
       /* @__PURE__ */ jsxs("div", { children: [
         /* @__PURE__ */ jsx("p", { className: "text-xs font-medium text-slate-500 uppercase tracking-wide", children: currentPeriod ? `Active Period ${currentPeriod.periodNumber}` : nextPeriod ? `Upcoming Period ${nextPeriod.periodNumber}` : "Today's Teaching Focus" }),
         activeSession ? /* @__PURE__ */ jsxs(Fragment, { children: [
@@ -364,7 +365,7 @@ const TeacherDashboardPage = /* @__PURE__ */ __name(() => {
       /* @__PURE__ */ jsx(StatCard, { label: "Substitute Duties", value: mySubCount, hint: "Assigned cover classes" })
     ] }),
     /* @__PURE__ */ jsxs("div", { className: "grid grid-cols-1 lg:grid-cols-3 gap-6", children: [
-      /* @__PURE__ */ jsxs("div", { className: "lg:col-span-2 min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5", children: [
+      /* @__PURE__ */ jsxs("div", { className: "lg:col-span-2 min-w-0 rounded-2xl attenix-glass-card p-4 sm:p-5 animate-fade-up", children: [
         /* @__PURE__ */ jsxs("div", { className: "flex flex-wrap items-center justify-between gap-2 mb-4", children: [
           /* @__PURE__ */ jsxs("div", { children: [
             /* @__PURE__ */ jsxs("h3", { className: "text-sm font-semibold", children: [

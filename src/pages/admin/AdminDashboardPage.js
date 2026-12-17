@@ -131,9 +131,9 @@ const AdminDashboardPage = /* @__PURE__ */ __name(() => {
             {
               type: "button",
               onClick: () => void refreshData(),
-              className: "inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800",
+              className: "inline-flex items-center gap-2 rounded-full attenix-glass-card px-3.5 py-2 text-xs font-semibold hover:scale-[1.02] transition-transform",
               children: [
-                /* @__PURE__ */ jsx(Database, { className: "w-3.5 h-3.5" }),
+                /* @__PURE__ */ jsx(Database, { className: "w-3.5 h-3.5 text-teal-600 dark:text-teal-300" }),
                 "Refresh Database"
               ]
             }
@@ -144,9 +144,9 @@ const AdminDashboardPage = /* @__PURE__ */ __name(() => {
               type: "button",
               disabled: busyGen,
               onClick: handleGenerateToday,
-              className: "inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800",
+              className: "inline-flex items-center gap-2 rounded-full attenix-glass-card px-3.5 py-2 text-xs font-semibold hover:scale-[1.02] transition-transform",
               children: [
-                /* @__PURE__ */ jsx(CalendarPlus, { className: "w-3.5 h-3.5" }),
+                /* @__PURE__ */ jsx(CalendarPlus, { className: "w-3.5 h-3.5 text-blue-600 dark:text-cyan-300" }),
                 "Sync Today's Sessions"
               ]
             }
@@ -155,7 +155,7 @@ const AdminDashboardPage = /* @__PURE__ */ __name(() => {
             Link,
             {
               to: "/admin/attendance/overall",
-              className: "inline-flex items-center gap-2 rounded-lg bg-[#0F294A] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#173B69]",
+              className: "inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#0F294A] via-blue-700 to-teal-600 px-4 py-2 text-xs font-semibold text-white shadow-md hover:shadow-lg hover:scale-[1.02] transition-all",
               children: [
                 /* @__PURE__ */ jsx(Table2, { className: "w-3.5 h-3.5" }),
                 "Overall Attendance Table"
@@ -166,19 +166,20 @@ const AdminDashboardPage = /* @__PURE__ */ __name(() => {
       }
     ),
     /* @__PURE__ */ jsx(SrecLetterheadBanner, {}),
-    /* @__PURE__ */ jsxs("div", { className: "rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900 grid md:grid-cols-12", children: [
+    /* @__PURE__ */ jsxs("div", { className: "rounded-2xl attenix-glass-card overflow-hidden grid md:grid-cols-12 animate-fade-up", children: [
       /* @__PURE__ */ jsx("div", { className: "md:col-span-4 min-w-0 h-36 md:h-auto", children: /* @__PURE__ */ jsx(SrecCampusPhoto, { className: "w-full h-full object-cover" }) }),
       /* @__PURE__ */ jsxs("div", { className: "md:col-span-8 min-w-0 p-4 sm:p-5 flex flex-col justify-between gap-3", children: [
         /* @__PURE__ */ jsxs("div", { children: [
-          /* @__PURE__ */ jsx("p", { className: "text-xs font-semibold uppercase tracking-wide text-[#0F294A] dark:text-blue-400", children: "Sri Ramakrishna Engineering College \xB7 Batch 2025 (Even Sem 2026\u20132027)" }),
-          /* @__PURE__ */ jsx("p", { className: "mt-1 text-xs text-slate-600 dark:text-slate-300", children: "Live Supabase PostgreSQL institutional workspace managing II/IV EEE A (50 students) & II/IV EEE B (49 students), 23 assigned faculty members, and period-wise P / A / OD / Sus registers." })
+          /* @__PURE__ */ jsx("span", { className: "inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-gradient-to-r from-[#0F294A] to-teal-600 text-white mb-1.5", children: "Admin Console \xB7 Batch 2025" }),
+          /* @__PURE__ */ jsx("p", { className: "text-sm font-bold text-[#0F294A] dark:text-cyan-200", children: "Sri Ramakrishna Engineering College \xB7 Even Sem 2026\u20132027" }),
+          /* @__PURE__ */ jsx("p", { className: "mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed", children: "Live Supabase PostgreSQL institutional workspace managing II/IV EEE A (50 students) & II/IV EEE B (49 students), 23 assigned faculty members, and period-wise P / A / OD / Sus registers." })
         ] }),
         /* @__PURE__ */ jsxs("div", { className: "flex flex-wrap gap-2", children: [
           /* @__PURE__ */ jsx(
             Link,
             {
               to: "/admin/users",
-              className: "rounded-lg bg-[#0F294A] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#173B69]",
+              className: "rounded-full bg-gradient-to-r from-[#0F294A] to-teal-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:scale-[1.02] transition-transform",
               children: "Provision Teacher Accounts"
             }
           ),
@@ -186,7 +187,7 @@ const AdminDashboardPage = /* @__PURE__ */ __name(() => {
             Link,
             {
               to: "/admin/reports/generate",
-              className: "rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800",
+              className: "rounded-full attenix-glass-card px-3.5 py-1.5 text-xs font-semibold hover:scale-[1.02] transition-transform",
               children: "Download Student Report by Roll No"
             }
           )

@@ -216,27 +216,49 @@ const CenteredBrandLogoTrio = /* @__PURE__ */ __name(({
     ] })
   ] });
 }, "CenteredBrandLogoTrio");
-const SrecLetterheadBanner = /* @__PURE__ */ __name(({ subtitle, rightSlot }) => /* @__PURE__ */ jsxs("div", { className: "w-full min-w-0 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 shadow-sm animate-fade-up", children: [
-  /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-3 sm:gap-4 min-w-0", children: [
-    /* @__PURE__ */ jsx("div", { className: "brand-badge-squircle animate-float-2 shrink-0", children: /* @__PURE__ */ jsx(SrecLogo, { className: "w-14 h-14 sm:w-20 sm:h-20 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white object-contain p-1.5 shadow-sm" }) }),
-    /* @__PURE__ */ jsxs("div", { className: "min-w-0 flex-1", children: [
-      /* @__PURE__ */ jsxs("p", { className: "text-[10px] sm:text-[11px] font-bold tracking-[0.2em] uppercase", children: [
-        /* @__PURE__ */ jsx(AttenixDuotoneTitle, {}),
-        /* @__PURE__ */ jsx("span", { className: "text-[#0F294A] dark:text-blue-400", children: " \xB7 SREC" })
+const SrecLetterheadBanner = /* @__PURE__ */ __name(({ subtitle, rightSlot }) => /* @__PURE__ */ jsxs("div", { className: "relative w-full min-w-0 overflow-hidden rounded-2xl attenix-glass-card p-3.5 sm:p-5 animate-fade-up", children: [
+  /* @__PURE__ */ jsx("div", { "aria-hidden": "true", className: "pointer-events-none absolute -top-12 -left-10 w-40 h-40 rounded-full bg-teal-400/15 blur-2xl animate-orb-drift" }),
+  /* @__PURE__ */ jsx("div", { "aria-hidden": "true", className: "pointer-events-none absolute -bottom-14 -right-8 w-44 h-44 rounded-full bg-blue-500/15 blur-2xl animate-orb-drift" }),
+  /* @__PURE__ */ jsx("div", { className: "relative h-1 w-full rounded-full bg-gradient-to-r from-[#0F294A] via-teal-500 to-indigo-500 animate-gradient-flow mb-3 sm:mb-4 attenix-shimmer-line" }),
+  /* @__PURE__ */ jsxs("div", { className: "relative flex flex-col lg:flex-row lg:items-center justify-between gap-4", children: [
+    /* @__PURE__ */ jsxs("div", { className: "min-w-0 flex-1 space-y-1.5", children: [
+      /* @__PURE__ */ jsxs("div", { className: "flex flex-wrap items-center gap-2", children: [
+        /* @__PURE__ */ jsx(AttenixDuotoneTitle, { className: "text-[11px] sm:text-xs tracking-[0.2em]" }),
+        /* @__PURE__ */ jsx("span", { className: "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-gradient-to-r from-[#0F294A] to-teal-600 text-white shadow-sm", children: "SREC · EEE" }),
+        rightSlot
       ] }),
-      /* @__PURE__ */ jsxs("p", { className: "font-brand text-xs sm:text-base font-bold uppercase tracking-wide text-[#0F294A] dark:text-slate-100 break-words mt-0.5", children: [
+      /* @__PURE__ */ jsxs("h2", { className: "font-brand text-sm sm:text-lg font-extrabold tracking-tight text-[#0F294A] dark:text-white leading-snug break-words", children: [
         "Sri Ramakrishna Engineering College ",
-        /* @__PURE__ */ jsx("span", { className: "text-teal-700 dark:text-teal-400", children: "(SREC)" })
+        /* @__PURE__ */ jsx("span", { className: "bg-gradient-to-r from-teal-600 to-cyan-600 dark:from-teal-300 dark:to-cyan-300 bg-clip-text text-transparent", children: "(Autonomous)" })
       ] }),
-      /* @__PURE__ */ jsx("p", { className: "text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 break-words mt-0.5", children: subtitle || "Department of Electrical & Electronics Engineering \xB7 Institutional Attendance" }),
-      /* @__PURE__ */ jsx("p", { className: "text-[11px] mt-1", children: /* @__PURE__ */ jsx(EtaHelixAttribution, { compact: true }) })
-    ] })
-  ] }),
-  /* @__PURE__ */ jsxs("div", { className: "flex flex-wrap items-center justify-between md:justify-end gap-3 shrink-0 border-t border-slate-100 dark:border-slate-800 pt-2.5 md:border-t-0 md:pt-0", children: [
-    rightSlot,
-    /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-2.5 sm:gap-3 md:border-l md:border-slate-200 dark:md:border-slate-700 md:pl-3.5", children: [
-      /* @__PURE__ */ jsx("div", { className: "brand-badge-squircle animate-float-3", children: /* @__PURE__ */ jsx(SnrTrustLogo, { className: "w-12 h-12 sm:w-16 sm:h-16 rounded-xl border border-slate-200 dark:border-slate-700 bg-white object-contain p-1 shrink-0 shadow-sm" }) }),
-      /* @__PURE__ */ jsx("div", { className: "brand-badge-squircle animate-float-1", children: /* @__PURE__ */ jsx(EtaHelixLogo, { className: "w-12 h-12 sm:w-16 sm:h-16 rounded-xl border border-slate-200 dark:border-slate-700 bg-white object-contain p-1 shrink-0 shadow-sm" }) })
+      /* @__PURE__ */ jsx("p", { className: "text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 font-medium break-words", children: subtitle || "Department of Electrical & Electronics Engineering \xB7 Smart Institutional Attendance" }),
+      /* @__PURE__ */ jsx("p", { className: "text-[11px] pt-0.5", children: /* @__PURE__ */ jsx(EtaHelixAttribution, { compact: true }) })
+    ] }),
+    /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-center sm:justify-start lg:justify-end gap-2.5 sm:gap-3.5 shrink-0", children: [
+      /* @__PURE__ */ jsx(
+        "div",
+        {
+          className: "brand-badge-squircle animate-float-1 w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-white/95 dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 p-1.5 shadow-md flex items-center justify-center",
+          title: "Sri Ramakrishna Engineering College (SREC)",
+          children: /* @__PURE__ */ jsx(SrecLogo, { className: "w-full h-full object-contain" })
+        }
+      ),
+      /* @__PURE__ */ jsx(
+        "div",
+        {
+          className: "brand-badge-squircle animate-float-2 animate-pulse-glow w-14 h-14 sm:w-[4.5rem] sm:h-[4.5rem] rounded-2xl bg-white dark:bg-slate-900 border-2 border-teal-500/50 p-1.5 shadow-lg flex items-center justify-center",
+          title: "Eta Helix",
+          children: /* @__PURE__ */ jsx(EtaHelixLogo, { className: "w-full h-full object-contain" })
+        }
+      ),
+      /* @__PURE__ */ jsx(
+        "div",
+        {
+          className: "brand-badge-squircle animate-float-3 w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-white/95 dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700 p-1.5 shadow-md flex items-center justify-center",
+          title: "SNR Sons Charitable Trust",
+          children: /* @__PURE__ */ jsx(SnrTrustLogo, { className: "w-full h-full object-contain" })
+        }
+      )
     ] })
   ] })
 ] }), "SrecLetterheadBanner");

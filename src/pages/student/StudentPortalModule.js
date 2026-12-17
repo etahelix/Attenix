@@ -33,7 +33,7 @@ import {
   isStudentEnrolledInSubject
 } from "../../lib/attendanceMath";
 import { EmptyState, PageHeader, StatCard, STATUS_META, StatusLabel } from "../../components/UI";
-import { StudentAvatar } from "../../components/BrandAssets";
+import { SrecLetterheadBanner, StudentAvatar } from "../../components/BrandAssets";
 const DAY_NAMES = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 function AutoLinkStudentCard() {
   const { authUser, profile, linkStudentAccount, refreshProfile } = useAuth();
@@ -177,26 +177,36 @@ const StudentDashboardPage = /* @__PURE__ */ __name(() => {
   const activeDay = dayOfWeek >= 1 && dayOfWeek <= 6 ? dayOfWeek : 1;
   const todaySlots = timetables.filter((t) => t.sectionId === sectionId && t.dayOfWeek === activeDay && t.isActive).sort((a, b) => a.periodNumber - b.periodNumber);
   return /* @__PURE__ */ jsxs("div", { className: "space-y-6", children: [
-    /* @__PURE__ */ jsxs("div", { className: "rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4", children: [
-      /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-4 min-w-0", children: [
-        /* @__PURE__ */ jsx(
+    /* @__PURE__ */ jsx(SrecLetterheadBanner, { subtitle: student ? `${cls?.name || "II/IV EEE"} ${sec ? `\xB7 ${sec.name}` : ""} \xB7 Student Portal` : "Department of Electrical & Electronics Engineering \xB7 Student Portal" }),
+    /* @__PURE__ */ jsxs("div", { className: "rounded-2xl attenix-glass-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-fade-up", children: [
+      /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-3.5 sm:gap-4 min-w-0", children: [
+        /* @__PURE__ */ jsx("div", { className: "p-0.5 rounded-2xl bg-gradient-to-br from-[#0F294A] via-teal-500 to-cyan-400 shadow-md shrink-0", children: /* @__PURE__ */ jsx(
           StudentAvatar,
           {
             name: student?.name || "",
             gender: student?.gender || "",
-            className: "w-16 h-16 rounded-2xl object-cover border-2 border-[#0F294A]/20 dark:border-teal-500/30 shadow-sm shrink-0"
+            className: "w-14 h-14 sm:w-16 sm:h-16 rounded-[14px] object-cover bg-white"
           }
-        ),
-        /* @__PURE__ */ jsxs("div", { className: "min-w-0", children: [
-          /* @__PURE__ */ jsx("h1", { className: "font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-white truncate", children: student ? `${student.name} \xB7 ${student.registerNumber}` : "Student Portal" }),
-          /* @__PURE__ */ jsx("p", { className: "text-xs text-slate-500 dark:text-slate-400 mt-0.5", children: `${cls?.name || ""} ${sec ? `\xB7 ${sec.name}` : ""} ${sem ? `\xB7 ${sem.name}` : ""} \xB7 Required threshold: ${settings.minAttendancePercent}%${overall.provisional ? " \xB7 Provisional counts active" : ""}` })
+        ) }),
+        /* @__PURE__ */ jsxs("div", { className: "min-w-0 space-y-1", children: [
+          /* @__PURE__ */ jsx("h1", { className: "font-brand text-base sm:text-xl font-extrabold bg-gradient-to-r from-[#0F294A] via-blue-700 to-teal-600 dark:from-white dark:via-cyan-200 dark:to-teal-300 bg-clip-text text-transparent break-words leading-snug", children: student ? student.name : "Student Portal" }),
+          /* @__PURE__ */ jsxs("div", { className: "flex flex-wrap items-center gap-1.5 text-[11px]", children: [
+            student?.registerNumber && /* @__PURE__ */ jsx("span", { className: "px-2 py-0.5 rounded-full font-mono font-bold bg-[#0F294A]/10 text-[#0F294A] dark:bg-teal-500/20 dark:text-teal-200", children: student.registerNumber }),
+            sec && /* @__PURE__ */ jsx("span", { className: "px-2 py-0.5 rounded-full font-semibold bg-blue-500/10 text-blue-700 dark:text-blue-300", children: sec.name }),
+            sem && /* @__PURE__ */ jsx("span", { className: "px-2 py-0.5 rounded-full font-semibold bg-teal-500/10 text-teal-700 dark:text-teal-300", children: sem.name }),
+            /* @__PURE__ */ jsxs("span", { className: "px-2 py-0.5 rounded-full font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300", children: [
+              "Min ",
+              settings.minAttendancePercent,
+              "%"
+            ] })
+          ] })
         ] })
       ] }),
       /* @__PURE__ */ jsxs(
         Link,
         {
           to: "/student/calculator",
-          className: "inline-flex items-center justify-center gap-2 rounded-lg bg-[#0F294A] px-4 py-2 text-sm font-medium text-white hover:bg-[#173B69] whitespace-nowrap shrink-0",
+          className: "inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#0F294A] via-blue-700 to-teal-600 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-md hover:shadow-lg hover:scale-[1.02] transition-all whitespace-nowrap shrink-0",
           children: [
             /* @__PURE__ */ jsx(Calculator, { className: "w-4 h-4" }),
             "Attendance Calculator"
@@ -251,7 +261,7 @@ const StudentDashboardPage = /* @__PURE__ */ __name(() => {
       /* @__PURE__ */ jsx(StatCard, { label: "Periods Attended", value: overall.attended, tone: "success" }),
       /* @__PURE__ */ jsx(StatCard, { label: "Periods Missed", value: overall.missed, tone: overall.missed > 0 ? "warning" : "default" })
     ] }),
-    /* @__PURE__ */ jsxs("div", { className: "rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5", children: [
+    /* @__PURE__ */ jsxs("div", { className: "rounded-2xl attenix-glass-card p-5 animate-fade-up", children: [
       /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between mb-3", children: [
         /* @__PURE__ */ jsxs("h3", { className: "text-sm font-semibold", children: [
           "Today's Period Attendance (",
@@ -287,7 +297,7 @@ const StudentDashboardPage = /* @__PURE__ */ __name(() => {
       }) })
     ] }),
     /* @__PURE__ */ jsxs("div", { className: "grid grid-cols-1 lg:grid-cols-3 gap-6", children: [
-      /* @__PURE__ */ jsxs("div", { className: "lg:col-span-2 min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-4", children: [
+      /* @__PURE__ */ jsxs("div", { className: "lg:col-span-2 min-w-0 rounded-2xl attenix-glass-card p-4 sm:p-5 space-y-4 animate-fade-up", children: [
         /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between", children: [
           /* @__PURE__ */ jsx("h3", { className: "text-sm font-semibold", children: "Subject-wise Breakdown" }),
           /* @__PURE__ */ jsx(Link, { to: "/student/attendance/subject", className: "text-xs text-[#0F294A] dark:text-blue-400 hover:underline", children: "All subjects" })
@@ -304,12 +314,12 @@ const StudentDashboardPage = /* @__PURE__ */ __name(() => {
               /* @__PURE__ */ jsx(XAxis, { dataKey: "code", tick: { fontSize: 11 } }),
               /* @__PURE__ */ jsx(YAxis, { domain: [0, 100], tick: { fontSize: 11 } }),
               /* @__PURE__ */ jsx(Tooltip, {}),
-              /* @__PURE__ */ jsx(Bar, { dataKey: "percentage", fill: "#0F294A", radius: [4, 4, 0, 0] })
+              /* @__PURE__ */ jsx(Bar, { dataKey: "percentage", fill: "#0D9488", radius: [6, 6, 0, 0] })
             ]
           }
         ) }) })
       ] }),
-      /* @__PURE__ */ jsxs("div", { className: "min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-3", children: [
+      /* @__PURE__ */ jsxs("div", { className: "min-w-0 rounded-2xl attenix-glass-card p-4 sm:p-5 space-y-3 animate-fade-up", children: [
         /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between", children: [
           /* @__PURE__ */ jsx("h3", { className: "text-sm font-semibold", children: "Recent Notices" }),
           /* @__PURE__ */ jsx(Link, { to: "/student/notifications", className: "text-xs text-[#0F294A] dark:text-blue-400 hover:underline", children: "View all" })
@@ -815,7 +825,7 @@ const StudentCalendarPage = /* @__PURE__ */ __name(() => {
           );
         }) })
       ] }),
-      /* @__PURE__ */ jsxs("div", { className: "min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-3", children: [
+      /* @__PURE__ */ jsxs("div", { className: "min-w-0 rounded-2xl attenix-glass-card p-4 sm:p-5 space-y-3 animate-fade-up", children: [
         /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-2 text-sm font-semibold", children: [
           /* @__PURE__ */ jsx(CalendarIcon, { className: "w-4 h-4 text-[#0F294A] dark:text-blue-400" }),
           /* @__PURE__ */ jsx("span", { children: selectedDay })
