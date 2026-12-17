@@ -697,14 +697,14 @@ const ReportsPortalPage = /* @__PURE__ */ __name(({
       title: `Individual Student Attendance Report \u2014 ${matchedRollStudent.registerNumber} (${matchedRollStudent.name})`,
       subtitle: `Section: ${sectionName} \xB7 Generated on ${dateStr}`,
       dateRange: `Overall Conducted: ${summary.conducted} \xB7 Attended: ${summary.attended} (${summary.percentage}%)`,
-      columns: studentRecs.length > 0 ? ["Date", "Period", "Subject Code", "Subject Name", "Status", "Remarks"] : ["Course Code", "Subject Name", "Conducted", "Attended", "Missed", "Percentage"],
+      columns: studentRecs.length > 0 ? ["Date", "Period", "Subject Code", "Subject Name", "Status", "Total Attendance"] : ["Course Code", "Subject Name", "Conducted", "Attended", "Missed", "Percentage"],
       rows: studentRecs.length > 0 ? studentRecs.map((r) => [
         r.date,
         `P${r.periodNumber}`,
         r.subjectCode || "",
         r.subjectName || "",
         r.status,
-        r.remarks || "\u2014"
+        summary.conducted > 0 ? `${summary.percentage}% (${summary.attended}/${summary.conducted})` : "\u2014"
       ]) : subjectBreakdown.map((item) => [
         item.subject.code,
         item.subject.name,
@@ -773,8 +773,20 @@ const ReportsPortalPage = /* @__PURE__ */ __name(({
       });
     } else if (reportType === "daily_absentee") {
       const abs = scopedRecords.filter((r) => (r.status === "A" || r.status === "LV" || r.status === "Sus") && (!dateFrom || r.date === dateFrom));
-      columns = ["Date", "Period", "Register No", "Student", "Subject", "Status", "Remarks"];
-      rows = abs.map((r) => [r.date, `P${r.periodNumber}`, r.registerNumber || "", r.studentName || "", r.subjectName || "", r.status, r.remarks || ""]);
+      columns = ["Date", "Period", "Register No", "Student", "Subject", "Status", "Total Attendance"];
+      rows = abs.map((r) => {
+        const sRecs = records.filter((x) => x.studentId === r.studentId);
+        const sSum = computeAttendanceSummary(sRecs, settings, sessionsById, holidaysSet);
+        return [
+          r.date,
+          `P${r.periodNumber}`,
+          r.registerNumber || "",
+          r.studentName || "",
+          r.subjectName || "",
+          r.status,
+          sSum.conducted > 0 ? `${sSum.percentage}% (${sSum.attended}/${sSum.conducted})` : "\u2014"
+        ];
+      });
     } else if (reportType === "teacher_compliance") {
       columns = ["Employee ID", "Teacher", "Assigned Sessions", "Submitted", "Pending/Draft", "Compliance %"];
       rows = teachers.map((t) => {
@@ -1138,7 +1150,7 @@ const ReportsPortalPage = /* @__PURE__ */ __name(({
               /* @__PURE__ */ jsx("th", { className: "border-2 border-slate-900 px-2 py-1 text-center", children: "Period" }),
               /* @__PURE__ */ jsx("th", { className: "border-2 border-slate-900 px-2 py-1 text-left", children: "Subject" }),
               /* @__PURE__ */ jsx("th", { className: "border-2 border-slate-900 px-2 py-1 text-center", children: "Status" }),
-              /* @__PURE__ */ jsx("th", { className: "border-2 border-slate-900 px-2 py-1 text-left", children: "Remarks" })
+              /* @__PURE__ */ jsx("th", { className: "border-2 border-slate-900 px-2 py-1 text-right", children: "Total Attendance" })
             ] }) }),
             /* @__PURE__ */ jsx("tbody", { children: matchedStudentData.studentRecs.slice(0, 25).map((r) => /* @__PURE__ */ jsxs("tr", { children: [
               /* @__PURE__ */ jsx("td", { className: "border-2 border-slate-900 dark:border-slate-700 px-2 py-1 font-mono", children: r.date }),
@@ -1152,7 +1164,7 @@ const ReportsPortalPage = /* @__PURE__ */ __name(({
                 r.subjectName
               ] }),
               /* @__PURE__ */ jsx("td", { className: "border-2 border-slate-900 dark:border-slate-700 px-2 py-1 text-center", children: /* @__PURE__ */ jsx(StatusLabel, { status: r.status }) }),
-              /* @__PURE__ */ jsx("td", { className: "border-2 border-slate-900 dark:border-slate-700 px-2 py-1 text-slate-500", children: r.remarks || "\u2014" })
+              /* @__PURE__ */ jsx("td", { className: "border-2 border-slate-900 dark:border-slate-700 px-2 py-1 text-right tabular-nums font-semibold", children: matchedStudentData.summary.conducted > 0 ? `${matchedStudentData.summary.percentage}% (${matchedStudentData.summary.attended}/${matchedStudentData.summary.conducted})` : "\u2014" })
             ] }, r.id)) })
           ] })
         ] })

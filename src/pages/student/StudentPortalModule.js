@@ -29,7 +29,8 @@ import {
   calculateAttendanceTarget,
   computeAttendanceSummary,
   computeLectureHoursSummary,
-  getISTDateParts
+  getISTDateParts,
+  isStudentEnrolledInSubject
 } from "../../lib/attendanceMath";
 import { EmptyState, PageHeader, StatCard, STATUS_META, StatusLabel } from "../../components/UI";
 import { StudentAvatar } from "../../components/BrandAssets";
@@ -161,14 +162,14 @@ const StudentDashboardPage = /* @__PURE__ */ __name(() => {
     [sessions, dateStr, sectionId]
   );
   const subjectCards = useMemo(() => {
-    const activeSubjects = subjects.filter((s) => !student?.classId || s.classId === student.classId);
-    const list = activeSubjects.length > 0 ? activeSubjects : subjects;
+    const activeSubjects = subjects.filter((s) => (!student?.classId || s.classId === student.classId) && isStudentEnrolledInSubject(student, s));
+    const list = activeSubjects.length > 0 ? activeSubjects : subjects.filter((s) => isStudentEnrolledInSubject(student, s));
     return list.map((sub) => {
       const subRecs = myRecords.filter((r) => r.subjectId === sub.id);
       const sum = computeAttendanceSummary(subRecs, settings, sessionsById, holidaysSet);
       return { subject: sub, sum };
     });
-  }, [subjects, student?.classId, myRecords, settings, sessionsById, holidaysSet]);
+  }, [subjects, student, myRecords, settings, sessionsById, holidaysSet]);
   const cls = classes.find((c) => c.id === student?.classId);
   const sec = sections.find((s) => s.id === sectionId);
   const sem = semesters.find((s) => s.id === student?.semesterId);
@@ -352,6 +353,10 @@ const StudentAttendanceViewsPage = /* @__PURE__ */ __name(({ view }) => {
     () => records.filter((r) => r.studentId === studentId).sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.periodNumber - a.periodNumber),
     [records, studentId]
   );
+  const myOverall = useMemo(
+    () => computeAttendanceSummary(myRecords, settings, sessionsById, holidaysSet),
+    [myRecords, settings, sessionsById, holidaysSet]
+  );
   if (view === "today" || view === "period") {
     const targetDate = view === "today" ? dateStr : selectedDate;
     const dayRecs = myRecords.filter((r) => r.date === targetDate).sort((a, b) => a.periodNumber - b.periodNumber);
@@ -386,7 +391,7 @@ const StudentAttendanceViewsPage = /* @__PURE__ */ __name(({ view }) => {
           /* @__PURE__ */ jsx("th", { className: "p-3", children: "Period" }),
           /* @__PURE__ */ jsx("th", { className: "p-3", children: "Subject" }),
           /* @__PURE__ */ jsx("th", { className: "p-3", children: "Status" }),
-          /* @__PURE__ */ jsx("th", { className: "p-3", children: "Remarks" })
+          /* @__PURE__ */ jsx("th", { className: "p-3 text-right", children: "Total Attendance" })
         ] }) }),
         /* @__PURE__ */ jsx("tbody", { className: "divide-y divide-slate-100 dark:divide-slate-800", children: dayRecs.map((r) => /* @__PURE__ */ jsxs("tr", { children: [
           /* @__PURE__ */ jsxs("td", { className: "p-3 font-medium", children: [
@@ -398,7 +403,7 @@ const StudentAttendanceViewsPage = /* @__PURE__ */ __name(({ view }) => {
             r.subjectName
           ] }),
           /* @__PURE__ */ jsx("td", { className: "p-3", children: /* @__PURE__ */ jsx(StatusLabel, { status: r.status }) }),
-          /* @__PURE__ */ jsx("td", { className: "p-3 text-xs text-slate-500", children: r.remarks || "\u2014" })
+          /* @__PURE__ */ jsx("td", { className: "p-3 text-right tabular-nums text-xs font-semibold text-slate-700 dark:text-slate-200", children: myOverall.conducted > 0 ? `${myOverall.percentage}% (${myOverall.attended}/${myOverall.conducted})` : "\u2014" })
         ] }, r.id)) })
       ] }) })
     ] });
@@ -455,9 +460,9 @@ const StudentAttendanceViewsPage = /* @__PURE__ */ __name(({ view }) => {
   }
   if (view === "subject" || view === "subjects" || view === "shortage") {
     const classSubjects = subjects.filter(
-      (s) => (!student?.classId || s.classId === student.classId) && (!q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q))
+      (s) => (!student?.classId || s.classId === student.classId) && isStudentEnrolledInSubject(student, s) && (!q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q))
     );
-    const list = classSubjects.length > 0 ? classSubjects : subjects;
+    const list = classSubjects.length > 0 ? classSubjects : subjects.filter((s) => isStudentEnrolledInSubject(student, s));
     const rows = list.map((sub) => {
       const subRecs = myRecords.filter((r) => r.subjectId === sub.id);
       const sum = computeAttendanceSummary(subRecs, settings, sessionsById, holidaysSet);
@@ -565,7 +570,7 @@ const StudentAttendanceViewsPage = /* @__PURE__ */ __name(({ view }) => {
           /* @__PURE__ */ jsx("th", { className: "p-3", children: "Date" }),
           /* @__PURE__ */ jsx("th", { className: "p-3", children: "Period" }),
           /* @__PURE__ */ jsx("th", { className: "p-3", children: "Status" }),
-          /* @__PURE__ */ jsx("th", { className: "p-3", children: "Remarks" })
+          /* @__PURE__ */ jsx("th", { className: "p-3 text-right", children: "Total Attendance" })
         ] }) }),
         /* @__PURE__ */ jsx("tbody", { className: "divide-y divide-slate-100 dark:divide-slate-800", children: subRecs.map((r) => /* @__PURE__ */ jsxs("tr", { children: [
           /* @__PURE__ */ jsx("td", { className: "p-3 font-mono text-xs", children: r.date }),
@@ -574,7 +579,7 @@ const StudentAttendanceViewsPage = /* @__PURE__ */ __name(({ view }) => {
             r.periodNumber
           ] }),
           /* @__PURE__ */ jsx("td", { className: "p-3", children: /* @__PURE__ */ jsx(StatusLabel, { status: r.status }) }),
-          /* @__PURE__ */ jsx("td", { className: "p-3 text-xs text-slate-500", children: r.remarks || "\u2014" })
+          /* @__PURE__ */ jsx("td", { className: "p-3 text-right tabular-nums text-xs font-semibold text-slate-700 dark:text-slate-200", children: sum.conducted > 0 ? `${sum.percentage}% (${sum.attended}/${sum.conducted})` : "\u2014" })
         ] }, r.id)) })
       ] }) })
     ] });
@@ -617,7 +622,7 @@ const StudentAttendanceViewsPage = /* @__PURE__ */ __name(({ view }) => {
           /* @__PURE__ */ jsx("th", { className: "p-3", children: "Period" }),
           /* @__PURE__ */ jsx("th", { className: "p-3", children: "Subject" }),
           /* @__PURE__ */ jsx("th", { className: "p-3", children: "Status" }),
-          /* @__PURE__ */ jsx("th", { className: "p-3", children: "Remarks" })
+          /* @__PURE__ */ jsx("th", { className: "p-3 text-right", children: "Total Attendance" })
         ] }) }),
         /* @__PURE__ */ jsx("tbody", { className: "divide-y divide-slate-100 dark:divide-slate-800", children: filtered.map((r) => /* @__PURE__ */ jsxs("tr", { children: [
           /* @__PURE__ */ jsx("td", { className: "p-3 font-mono text-xs", children: r.date }),
@@ -627,7 +632,7 @@ const StudentAttendanceViewsPage = /* @__PURE__ */ __name(({ view }) => {
           ] }),
           /* @__PURE__ */ jsx("td", { className: "p-3 font-medium", children: r.subjectName }),
           /* @__PURE__ */ jsx("td", { className: "p-3", children: /* @__PURE__ */ jsx(StatusLabel, { status: r.status }) }),
-          /* @__PURE__ */ jsx("td", { className: "p-3 text-xs text-slate-500", children: r.remarks || "\u2014" })
+          /* @__PURE__ */ jsx("td", { className: "p-3 text-right tabular-nums text-xs font-semibold text-slate-700 dark:text-slate-200", children: sum.conducted > 0 ? `${sum.percentage}% (${sum.attended}/${sum.conducted})` : "\u2014" })
         ] }, r.id)) })
       ] }) })
     ] });

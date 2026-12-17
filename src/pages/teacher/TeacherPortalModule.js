@@ -21,7 +21,9 @@ import {
   computeAttendanceSummary,
   detectCurrentPeriod,
   detectNextPeriod,
-  getISTDateParts
+  filterRosterForAttendanceSlot,
+  getISTDateParts,
+  isElectronicsProductDesignSubject
 } from "../../lib/attendanceMath";
 import {
   ConfirmDialog,
@@ -950,10 +952,10 @@ const MarkAttendancePage = /* @__PURE__ */ __name(() => {
     const diff = targetDow - curDow;
     return shiftDateStr(selectedDate, diff);
   }, "getNextDateForDayOfWeek");
-  const roster = useMemo(() => {
-    if (!resolvedSession) return [];
-    return students.filter((s) => s.sectionId === resolvedSession.sectionId && s.isActive).sort((a, b) => (a.registerNumber || "").localeCompare(b.registerNumber || ""));
-  }, [resolvedSession, students]);
+  const roster = useMemo(
+    () => filterRosterForAttendanceSlot(students, resolvedSession),
+    [resolvedSession, students]
+  );
   const sessionsById = useMemo(() => new Map(sessions.map((s) => [s.id, s])), [sessions]);
   const holidaysSet = useMemo(() => buildHolidayDateSet(holidays), [holidays]);
   const studentCumulativeStats = useMemo(() => {
@@ -1057,7 +1059,7 @@ const MarkAttendancePage = /* @__PURE__ */ __name(() => {
       const targetDate = showFullWeek ? getNextDateForDayOfWeek(item.dayOfWeek) : selectedDate;
       const itemId = item.id || `${targetDate}_${item.sectionId}_p${item.periodNumber}`.replace(/[^a-zA-Z0-9_-]/g, "_");
       const isSelected = resolvedSession?.id === itemId || (resolvedSession?.date === targetDate && resolvedSession?.sectionId === item.sectionId && resolvedSession?.periodNumber === item.periodNumber);
-      const secLabel = sections.find((s) => s.id === item.sectionId)?.name || item.sectionId;
+      const secLabel = isElectronicsProductDesignSubject(item) ? "II EEE A & B (EPD \xB7 36)" : sections.find((s) => s.id === item.sectionId)?.name || item.sectionId;
       const pMeta = periods.find((p) => p.periodNumber === item.periodNumber);
       const isLiveNow = targetDate === dateStr && currentP?.periodNumber === item.periodNumber;
       const isEeeB = (item.sectionId || "").includes("2b") || secLabel.toUpperCase().includes("EEE B");
@@ -1215,7 +1217,7 @@ const MarkAttendancePage = /* @__PURE__ */ __name(() => {
       setSaving(false);
     }
   }, "handleSubmitConfirmed");
-  const secName = sections.find((s) => s.id === resolvedSession.sectionId)?.name || resolvedSession.sectionId;
+  const secName = isElectronicsProductDesignSubject(resolvedSession) ? "II EEE A & B (Electronics Product Design \xB7 36 Students)" : sections.find((s) => s.id === resolvedSession.sectionId)?.name || resolvedSession.sectionId;
   const pSlot = periods.find((p) => p.periodNumber === resolvedSession.periodNumber);
   return /* @__PURE__ */ jsxs("div", { className: "space-y-4", children: [
     /* @__PURE__ */ jsx(SrecLetterheadBanner, {}),
@@ -1357,7 +1359,7 @@ const MarkAttendancePage = /* @__PURE__ */ __name(() => {
         /* @__PURE__ */ jsx("th", { children: "Roll / Register No" }),
         /* @__PURE__ */ jsx("th", { children: "Student Name" }),
         /* @__PURE__ */ jsx("th", { className: "text-center", children: "Attendance (P / A / OD / Sus)" }),
-        /* @__PURE__ */ jsx("th", { className: "text-right min-w-[160px]", children: "Cumulative %" })
+        /* @__PURE__ */ jsx("th", { className: "text-right min-w-[165px]", children: "Total Attendance" })
       ] }) }),
       /* @__PURE__ */ jsx("tbody", { children: filteredRoster.map((stu, idx) => {
         const entry = entriesMap[stu.id] || { studentId: stu.id, status: "NM", remarks: "" };

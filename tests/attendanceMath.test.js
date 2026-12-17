@@ -5,6 +5,7 @@ import {
   computeLectureHoursSummary,
   detectCurrentPeriod,
   detectTimetableConflict,
+  filterRosterForAttendanceSlot,
   getISTDateParts,
   getPeriodDurationMinutes
 } from "../src/lib/attendanceMath";
@@ -131,5 +132,25 @@ describe("attendanceMath", () => {
     expect(hrs.conductedHours).toBe(1.83);
     expect(hrs.attendedHours).toBe(0.83);
     expect(hrs.hoursPercentage).toBe(45.5);
+  });
+  it("filters Electronics Product Design (25EE2339) to the exact 36-student elective batch across EEE A & B", () => {
+    const sampleStudents = [
+      { id: "stu_71812503001", registerNumber: "71812503001", name: "ADHEESH V", sectionId: "sec_eee_2a", isActive: true },
+      { id: "stu_71812503002", registerNumber: "71812503002", name: "AKARSHA T", sectionId: "sec_eee_2a", isActive: true },
+      { id: "stu_2503132", registerNumber: "2503132", name: "SURYA NARAYANAN K S", sectionId: "sec_eee_2b", isActive: true },
+      { id: "stu_2503133", registerNumber: "2503133", name: "SWATHI P", sectionId: "sec_eee_2b", isActive: true }
+    ];
+    const epdRoster = filterRosterForAttendanceSlot(sampleStudents, {
+      sectionId: "sec_eee_2a",
+      subjectId: "sub_25EE2339",
+      subjectCode: "25EE2339",
+      subjectName: "Electronics Product Design"
+    });
+    expect(epdRoster).toHaveLength(36);
+    expect(epdRoster.some((s) => s.registerNumber === "71812503002")).toBe(false);
+    expect(epdRoster.some((s) => s.registerNumber === "71812503133")).toBe(false);
+    expect(epdRoster[0].registerNumber).toBe("71812503001");
+    expect(epdRoster.some((s) => s.registerNumber === "71812503132")).toBe(true);
+    expect(epdRoster[epdRoster.length - 1].registerNumber).toBe("71812503142");
   });
 });

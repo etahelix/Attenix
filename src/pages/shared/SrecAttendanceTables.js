@@ -26,7 +26,9 @@ import {
   computeLectureHoursSummary,
   detectCurrentPeriod,
   detectNextPeriod,
-  getISTDateParts
+  filterRosterForAttendanceSlot,
+  getISTDateParts,
+  isElectronicsProductDesignSubject
 } from "../../lib/attendanceMath";
 import {
   exportToCSV,
@@ -394,10 +396,10 @@ const TeacherAttendanceTablePage = /* @__PURE__ */ __name(({
       totalStudents: secStudentsCount
     };
   }, [activeSlot, teacher, selectedDate, sessions, students]);
-  const roster = useMemo(() => {
-    if (!activeSlot) return [];
-    return students.filter((s) => s.sectionId === activeSlot.sectionId && s.isActive).sort((a, b) => (a.registerNumber || "").localeCompare(b.registerNumber || ""));
-  }, [activeSlot, students]);
+  const roster = useMemo(
+    () => filterRosterForAttendanceSlot(students, activeSlot),
+    [activeSlot, students]
+  );
   useEffect(() => {
     if (!activeSession) {
       setEntriesMap({});
@@ -527,7 +529,7 @@ const TeacherAttendanceTablePage = /* @__PURE__ */ __name(({
       title: `${teacher.name} \u2014 ${activeSession.subjectCode} ${activeSession.subjectName} (${secName})`,
       institutionName: settings.institutionName,
       dateRange: `${activeSession.date} \xB7 Period ${activeSession.periodNumber} (${activeSlot?.startTime || ""}\u2013${activeSlot?.endTime || ""})`,
-      columns: ["S.No", "Roll Number", "Name of the Student", "Status", "Cumulative %", "Subject %"],
+      columns: ["S.No", "Roll Number", "Name of the Student", "Status", "Total Attendance", "Subject %"],
       rows: filteredRoster.map((stu, idx) => {
         const entry = entriesMap[stu.id];
         const st = entry?.status || "P";
@@ -611,7 +613,7 @@ const TeacherAttendanceTablePage = /* @__PURE__ */ __name(({
     /* @__PURE__ */ jsx(
       SrecLetterheadBanner,
       {
-        subtitle: activeSlot ? `${activeCls?.name || ""} ${activeSec?.name || ""} (${activeSlot.room || "Hall"}) \xB7 ${activeSlot.subjectCode} \u2014 ${activeSub?.name || activeSlot.subjectName}` : "Department of Electrical & Electronics Engineering \xB7 Period Attendance Register",
+        subtitle: activeSlot ? `${activeCls?.name || ""} ${isElectronicsProductDesignSubject(activeSlot) ? "II EEE A & B (EPD \xB7 36)" : activeSec?.name || ""} (${activeSlot.room || "Hall"}) \xB7 ${activeSlot.subjectCode} \u2014 ${activeSub?.name || activeSlot.subjectName}` : "Department of Electrical & Electronics Engineering \xB7 Period Attendance Register",
         rightSlot: /* @__PURE__ */ jsx("div", { className: "flex items-center gap-2 text-xs", children: isSavedInDb ? /* @__PURE__ */ jsxs("span", { className: "inline-flex items-center gap-1.5 border border-emerald-700 bg-emerald-800 px-2.5 py-1 font-semibold text-white", children: [
           /* @__PURE__ */ jsx(CheckCircle2, { className: "w-3.5 h-3.5" }),
           " Saved in DB"
@@ -655,6 +657,7 @@ const TeacherAttendanceTablePage = /* @__PURE__ */ __name(({
                 teacher.name
               ] }) : selectableSlots.map((slot) => {
                 const sec = sections.find((s) => s.id === slot.sectionId);
+                const slotSecLabel = isElectronicsProductDesignSubject(slot) ? "II EEE A & B (EPD \xB7 36)" : sec?.name || slot.sectionId;
                 return /* @__PURE__ */ jsxs("option", { value: slot.key, children: [
                   DAY_NAMES[slot.dayOfWeek].slice(0, 3),
                   " \xB7 P",
@@ -668,7 +671,7 @@ const TeacherAttendanceTablePage = /* @__PURE__ */ __name(({
                   " ",
                   slot.subjectName,
                   " \u2014 ",
-                  sec?.name || slot.sectionId
+                  slotSecLabel
                 ] }, slot.key);
               })
             }
@@ -689,7 +692,7 @@ const TeacherAttendanceTablePage = /* @__PURE__ */ __name(({
       selectableSlots.length > 0 && /* @__PURE__ */ jsx("div", { className: "flex flex-wrap gap-2 pt-1", children: selectableSlots.map((slot) => {
         const isCurrent = activeSlot?.key === slot.key;
         const sec = sections.find((s) => s.id === slot.sectionId);
-        const secName = sec?.name || slot.sectionId;
+        const secName = isElectronicsProductDesignSubject(slot) ? "II EEE A & B (EPD)" : sec?.name || slot.sectionId;
         const isEeeB = (slot.sectionId || "").includes("2b") || secName.toUpperCase().includes("EEE B");
         return /* @__PURE__ */ jsxs(
           "button",
@@ -890,7 +893,7 @@ const TeacherAttendanceTablePage = /* @__PURE__ */ __name(({
           /* @__PURE__ */ jsx("th", { children: "Roll / Register No" }),
           /* @__PURE__ */ jsx("th", { children: "Name of the Student" }),
           /* @__PURE__ */ jsx("th", { className: "text-center", children: "Attendance (P / A / OD / Sus)" }),
-          /* @__PURE__ */ jsx("th", { className: "text-right min-w-[155px]", children: "Cumulative %" }),
+          /* @__PURE__ */ jsx("th", { className: "text-right min-w-[160px]", children: "Total Attendance" }),
           /* @__PURE__ */ jsx("th", { className: "text-right min-w-[120px]", children: "Subject %" })
         ] }) }),
         /* @__PURE__ */ jsx("tbody", { children: filteredRoster.map((stu, idx) => {

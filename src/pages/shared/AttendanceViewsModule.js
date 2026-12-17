@@ -576,9 +576,26 @@ const PeriodWiseAttendancePage = /* @__PURE__ */ __name(({ portal }) => {
   const {
     todayStr,
     sections,
+    settings,
+    records,
+    sessionsById,
+    holidaysSet,
     scopedSessions,
     scopedRecords
   } = useScopedAttendanceData(portal);
+  const studentTotalMap = useMemo(() => {
+    const byStu = /* @__PURE__ */ new Map();
+    records.forEach((r) => {
+      const arr = byStu.get(r.studentId) || [];
+      arr.push(r);
+      byStu.set(r.studentId, arr);
+    });
+    const out = /* @__PURE__ */ new Map();
+    byStu.forEach((arr, stuId) => {
+      out.set(stuId, computeAttendanceSummary(arr, settings, sessionsById, holidaysSet));
+    });
+    return out;
+  }, [records, settings, sessionsById, holidaysSet]);
   const [dateFilter, setDateFilter] = useState(todayStr);
   const [sectionFilter, setSectionFilter] = useState("");
   const [expandedId, setExpandedId] = useState(null);
@@ -712,14 +729,17 @@ const PeriodWiseAttendancePage = /* @__PURE__ */ __name(({ portal }) => {
                 /* @__PURE__ */ jsx("th", { className: "p-2.5", children: "Register No" }),
                 /* @__PURE__ */ jsx("th", { className: "p-2.5", children: "Student Name" }),
                 /* @__PURE__ */ jsx("th", { className: "p-2.5", children: "Status" }),
-                /* @__PURE__ */ jsx("th", { className: "p-2.5", children: "Remarks" })
+                /* @__PURE__ */ jsx("th", { className: "p-2.5 text-right", children: "Total Attendance" })
               ] }) }),
-              /* @__PURE__ */ jsx("tbody", { className: "divide-y divide-slate-100 dark:divide-slate-800", children: sessRecs.map((r) => /* @__PURE__ */ jsxs("tr", { children: [
-                /* @__PURE__ */ jsx("td", { className: "p-2.5 font-mono", children: r.registerNumber }),
-                /* @__PURE__ */ jsx("td", { className: "p-2.5 font-medium", children: r.studentName }),
-                /* @__PURE__ */ jsx("td", { className: "p-2.5", children: /* @__PURE__ */ jsx(StatusLabel, { status: r.status }) }),
-                /* @__PURE__ */ jsx("td", { className: "p-2.5 text-slate-500", children: r.remarks || "\u2014" })
-              ] }, r.id)) })
+              /* @__PURE__ */ jsx("tbody", { className: "divide-y divide-slate-100 dark:divide-slate-800", children: sessRecs.map((r) => {
+                const tot = studentTotalMap.get(r.studentId);
+                return /* @__PURE__ */ jsxs("tr", { children: [
+                  /* @__PURE__ */ jsx("td", { className: "p-2.5 font-mono", children: r.registerNumber }),
+                  /* @__PURE__ */ jsx("td", { className: "p-2.5 font-medium", children: r.studentName }),
+                  /* @__PURE__ */ jsx("td", { className: "p-2.5", children: /* @__PURE__ */ jsx(StatusLabel, { status: r.status }) }),
+                  /* @__PURE__ */ jsx("td", { className: "p-2.5 text-right tabular-nums font-semibold text-slate-700 dark:text-slate-200", children: tot && tot.conducted > 0 ? `${tot.percentage}% (${tot.attended}/${tot.conducted})` : "\u2014" })
+                ] }, r.id);
+              }) })
             ] }) })
           ]
         },
@@ -1100,7 +1120,7 @@ const IndividualStudentAttendancePage = /* @__PURE__ */ __name(({ portal }) => {
           /* @__PURE__ */ jsx("th", { className: "p-3", children: "Period" }),
           /* @__PURE__ */ jsx("th", { className: "p-3", children: "Subject" }),
           /* @__PURE__ */ jsx("th", { className: "p-3", children: "Status" }),
-          /* @__PURE__ */ jsx("th", { className: "p-3", children: "Remarks" })
+          /* @__PURE__ */ jsx("th", { className: "p-3 text-right", children: "Total Attendance" })
         ] }) }),
         /* @__PURE__ */ jsx("tbody", { className: "divide-y divide-slate-100 dark:divide-slate-800", children: stuRecords.map((r) => /* @__PURE__ */ jsxs("tr", { children: [
           /* @__PURE__ */ jsx("td", { className: "p-3 font-mono", children: r.date }),
@@ -1113,17 +1133,30 @@ const IndividualStudentAttendancePage = /* @__PURE__ */ __name(({ portal }) => {
             r.subjectName
           ] }),
           /* @__PURE__ */ jsx("td", { className: "p-3", children: /* @__PURE__ */ jsx(StatusLabel, { status: r.status }) }),
-          /* @__PURE__ */ jsx("td", { className: "p-3 text-slate-500", children: r.remarks || "\u2014" })
+          /* @__PURE__ */ jsx("td", { className: "p-3 text-right tabular-nums font-semibold text-slate-700 dark:text-slate-200", children: overall.conducted > 0 ? `${overall.percentage}% (${overall.attended}/${overall.conducted})` : "\u2014" })
         ] }, r.id)) })
       ] })
     ] })
   ] });
 }, "IndividualStudentAttendancePage");
 const AbsenteesPage = /* @__PURE__ */ __name(({ portal }) => {
-  const { todayStr, sections, settings, scopedRecords } = useScopedAttendanceData(portal);
+  const { todayStr, sections, settings, records, sessionsById, holidaysSet, scopedRecords } = useScopedAttendanceData(portal);
   const { runExport } = useExportActions();
   const [dateFilter, setDateFilter] = useState(todayStr);
   const [sectionFilter, setSectionFilter] = useState("");
+  const studentTotalMap = useMemo(() => {
+    const byStu = /* @__PURE__ */ new Map();
+    records.forEach((r) => {
+      const arr = byStu.get(r.studentId) || [];
+      arr.push(r);
+      byStu.set(r.studentId, arr);
+    });
+    const out = /* @__PURE__ */ new Map();
+    byStu.forEach((arr, stuId) => {
+      out.set(stuId, computeAttendanceSummary(arr, settings, sessionsById, holidaysSet));
+    });
+    return out;
+  }, [records, settings, sessionsById, holidaysSet]);
   const absentees = useMemo(
     () => scopedRecords.filter(
       (r) => (r.status === "A" || r.status === "LV" || r.status === "Sus") && (!dateFilter || r.date === dateFilter) && (!sectionFilter || r.sectionId === sectionFilter)
@@ -1137,16 +1170,19 @@ const AbsenteesPage = /* @__PURE__ */ __name(({ portal }) => {
         institutionName: settings.institutionName,
         title: "Absentee & Leave Report",
         dateRange: dateFilter || "All Dates",
-        columns: ["Date", "Period", "Register No", "Student Name", "Subject", "Status", "Remarks"],
-        rows: absentees.map((r) => [
-          r.date,
-          `P${r.periodNumber}`,
-          r.registerNumber || "",
-          r.studentName || "",
-          r.subjectName || "",
-          r.status,
-          r.remarks || ""
-        ]),
+        columns: ["Date", "Period", "Register No", "Student Name", "Subject", "Status", "Total Attendance"],
+        rows: absentees.map((r) => {
+          const tot = studentTotalMap.get(r.studentId);
+          return [
+            r.date,
+            `P${r.periodNumber}`,
+            r.registerNumber || "",
+            r.studentName || "",
+            r.subjectName || "",
+            r.status,
+            tot && tot.conducted > 0 ? `${tot.percentage}% (${tot.attended}/${tot.conducted})` : "\u2014"
+          ];
+        }),
         filenameBase: `absentees-${dateFilter || "all"}`
       },
       "absentee_report"
@@ -1223,20 +1259,23 @@ const AbsenteesPage = /* @__PURE__ */ __name(({ portal }) => {
         /* @__PURE__ */ jsx("th", { className: "p-3", children: "Student" }),
         /* @__PURE__ */ jsx("th", { className: "p-3", children: "Subject" }),
         /* @__PURE__ */ jsx("th", { className: "p-3", children: "Status" }),
-        /* @__PURE__ */ jsx("th", { className: "p-3", children: "Remarks" })
+        /* @__PURE__ */ jsx("th", { className: "p-3 text-right", children: "Total Attendance" })
       ] }) }),
-      /* @__PURE__ */ jsx("tbody", { className: "divide-y divide-slate-100 dark:divide-slate-800", children: absentees.map((r) => /* @__PURE__ */ jsxs("tr", { children: [
-        /* @__PURE__ */ jsx("td", { className: "p-3 font-mono text-xs", children: r.date }),
-        /* @__PURE__ */ jsxs("td", { className: "p-3 text-xs", children: [
-          "P",
-          r.periodNumber
-        ] }),
-        /* @__PURE__ */ jsx("td", { className: "p-3 font-mono text-xs", children: r.registerNumber }),
-        /* @__PURE__ */ jsx("td", { className: "p-3 font-medium", children: r.studentName }),
-        /* @__PURE__ */ jsx("td", { className: "p-3 text-xs", children: r.subjectName }),
-        /* @__PURE__ */ jsx("td", { className: "p-3", children: /* @__PURE__ */ jsx(StatusLabel, { status: r.status }) }),
-        /* @__PURE__ */ jsx("td", { className: "p-3 text-xs text-slate-500", children: r.remarks || "\u2014" })
-      ] }, r.id)) })
+      /* @__PURE__ */ jsx("tbody", { className: "divide-y divide-slate-100 dark:divide-slate-800", children: absentees.map((r) => {
+        const tot = studentTotalMap.get(r.studentId);
+        return /* @__PURE__ */ jsxs("tr", { children: [
+          /* @__PURE__ */ jsx("td", { className: "p-3 font-mono text-xs", children: r.date }),
+          /* @__PURE__ */ jsxs("td", { className: "p-3 text-xs", children: [
+            "P",
+            r.periodNumber
+          ] }),
+          /* @__PURE__ */ jsx("td", { className: "p-3 font-mono text-xs", children: r.registerNumber }),
+          /* @__PURE__ */ jsx("td", { className: "p-3 font-medium", children: r.studentName }),
+          /* @__PURE__ */ jsx("td", { className: "p-3 text-xs", children: r.subjectName }),
+          /* @__PURE__ */ jsx("td", { className: "p-3", children: /* @__PURE__ */ jsx(StatusLabel, { status: r.status }) }),
+          /* @__PURE__ */ jsx("td", { className: "p-3 text-right tabular-nums text-xs font-semibold text-slate-700 dark:text-slate-200", children: tot && tot.conducted > 0 ? `${tot.percentage}% (${tot.attended}/${tot.conducted})` : "\u2014" })
+        ] }, r.id);
+      }) })
     ] }) })
   ] });
 }, "AbsenteesPage");

@@ -320,7 +320,118 @@ function buildHolidayDateSet(holidays) {
   return new Set(holidays.map((h) => h.date));
 }
 __name(buildHolidayDateSet, "buildHolidayDateSet");
+const ELECTRONICS_PRODUCT_DESIGN_STUDENTS = [
+  { registerNumber: "71812503001", rollNumber: "01", name: "ADHEESH V", sectionId: "sec_eee_2a" },
+  { registerNumber: "71812503007", rollNumber: "07", name: "ARUNKUMAR M", sectionId: "sec_eee_2a" },
+  { registerNumber: "71812503010", rollNumber: "10", name: "ASWIN RAAGHAV R", sectionId: "sec_eee_2a" },
+  { registerNumber: "71812503011", rollNumber: "11", name: "BARATH M", sectionId: "sec_eee_2a" },
+  { registerNumber: "71812503019", rollNumber: "19", name: "GOWRI PRIYA VADANA A", sectionId: "sec_eee_2a" },
+  { registerNumber: "71812503021", rollNumber: "21", name: "HARISARRRAN M", sectionId: "sec_eee_2a" },
+  { registerNumber: "71812503025", rollNumber: "25", name: "JANANI A P", sectionId: "sec_eee_2a" },
+  { registerNumber: "71812503028", rollNumber: "28", name: "KARTHIK P", sectionId: "sec_eee_2a" },
+  { registerNumber: "71812503029", rollNumber: "29", name: "KAVINVENKAT J", sectionId: "sec_eee_2a" },
+  { registerNumber: "71812503030", rollNumber: "30", name: "KAVIPRIYA K", sectionId: "sec_eee_2a" },
+  { registerNumber: "71812503031", rollNumber: "31", name: "KISHORE KUMAR J", sectionId: "sec_eee_2a" },
+  { registerNumber: "71812503033", rollNumber: "33", name: "LOKESH KUMAR K", sectionId: "sec_eee_2a" },
+  { registerNumber: "71812503034", rollNumber: "34", name: "MANIBHARATHI M", sectionId: "sec_eee_2a" },
+  { registerNumber: "71812503035", rollNumber: "35", name: "MANOJ M", sectionId: "sec_eee_2a" },
+  { registerNumber: "71812503040", rollNumber: "40", name: "MOHAMMED AATHIF F", sectionId: "sec_eee_2a" },
+  { registerNumber: "71812503043", rollNumber: "43", name: "NAGASANMUGAM K", sectionId: "sec_eee_2a" },
+  { registerNumber: "71812503044", rollNumber: "44", name: "NAKULAN D", sectionId: "sec_eee_2a" },
+  { registerNumber: "71812503046", rollNumber: "46", name: "NAREN KRISHNA S", sectionId: "sec_eee_2a" },
+  { registerNumber: "71812503048", rollNumber: "48", name: "NEHA KARTHIKAYANI R S", sectionId: "sec_eee_2a" },
+  { registerNumber: "71812503101", rollNumber: "01", name: "NIDARSHANA R G", sectionId: "sec_eee_2b" },
+  { registerNumber: "71812503102", rollNumber: "02", name: "NIKHIL BALAJI R", sectionId: "sec_eee_2b" },
+  { registerNumber: "71812503103", rollNumber: "03", name: "NIRMAL N", sectionId: "sec_eee_2b" },
+  { registerNumber: "71812503104", rollNumber: "04", name: "NITHIN ANNAMALAI R", sectionId: "sec_eee_2b" },
+  { registerNumber: "71812503105", rollNumber: "05", name: "NITHIS SELVA S", sectionId: "sec_eee_2b" },
+  { registerNumber: "71812503106", rollNumber: "06", name: "PAVITHRA K", sectionId: "sec_eee_2b" },
+  { registerNumber: "71812503110", rollNumber: "10", name: "PRITHIKA D R", sectionId: "sec_eee_2b" },
+  { registerNumber: "71812503115", rollNumber: "15", name: "ROSAN ANAND", sectionId: "sec_eee_2b" },
+  { registerNumber: "71812503119", rollNumber: "19", name: "SANDHEYA G H", sectionId: "sec_eee_2b" },
+  { registerNumber: "71812503122", rollNumber: "22", name: "SANJITH S", sectionId: "sec_eee_2b" },
+  { registerNumber: "71812503123", rollNumber: "23", name: "SANTHOSH R", sectionId: "sec_eee_2b" },
+  { registerNumber: "71812503124", rollNumber: "24", name: "SASHMITHASREE S", sectionId: "sec_eee_2b" },
+  { registerNumber: "71812503131", rollNumber: "30", name: "SUBASRI M", sectionId: "sec_eee_2b" },
+  { registerNumber: "71812503132", rollNumber: "31", name: "SURYA NARAYANAN K S", sectionId: "sec_eee_2b" },
+  { registerNumber: "71812503134", rollNumber: "33", name: "TANISHA N", sectionId: "sec_eee_2b" },
+  { registerNumber: "71812503138", rollNumber: "37", name: "VAIBHAVI M", sectionId: "sec_eee_2b" },
+  { registerNumber: "71812503142", rollNumber: "41", name: "VIJAYARAHAVH M R", sectionId: "sec_eee_2b" }
+];
+const EPD_REG_TAILS = new Set(ELECTRONICS_PRODUCT_DESIGN_STUDENTS.map((s) => s.registerNumber.slice(-7)));
+const EPD_REG_ORDER = new Map(ELECTRONICS_PRODUCT_DESIGN_STUDENTS.map((s, idx) => [s.registerNumber.slice(-7), idx]));
+function normalizeSrecRegisterNumber(regNo) {
+  const digits = String(regNo || "").replace(/\D/g, "");
+  if (digits.length === 7 && digits.startsWith("2503")) return `7181${digits}`;
+  return String(regNo || "").trim();
+}
+__name(normalizeSrecRegisterNumber, "normalizeSrecRegisterNumber");
+function isElectronicsProductDesignSubject(subjectOrSlot) {
+  if (!subjectOrSlot) return false;
+  const subId = String(subjectOrSlot.subjectId || subjectOrSlot.id || "").toLowerCase();
+  const subCode = String(subjectOrSlot.subjectCode || subjectOrSlot.code || "").toLowerCase().trim();
+  const subName = String(subjectOrSlot.subjectName || subjectOrSlot.name || "").toLowerCase();
+  return (
+    subId === "sub_25ee2339"
+    || subId === "sub_25ee2328_2339"
+    || subCode === "25ee2339"
+    || subName.includes("electronics product design")
+  );
+}
+__name(isElectronicsProductDesignSubject, "isElectronicsProductDesignSubject");
+function isStudentEnrolledInSubject(student, subjectOrSlot) {
+  if (!isElectronicsProductDesignSubject(subjectOrSlot)) return true;
+  const digits = String(student?.registerNumber || student?.id || "").replace(/\D/g, "");
+  return digits.length >= 7 && EPD_REG_TAILS.has(digits.slice(-7));
+}
+__name(isStudentEnrolledInSubject, "isStudentEnrolledInSubject");
+function filterRosterForAttendanceSlot(students, sessionOrSlot) {
+  if (!sessionOrSlot) return [];
+  const activeStudents = (students || []).filter((s) => s && s.isActive !== false);
+  if (isElectronicsProductDesignSubject(sessionOrSlot)) {
+    const byTail = /* @__PURE__ */ new Map();
+    activeStudents.forEach((s) => {
+      const digits = String(s.registerNumber || s.id || "").replace(/\D/g, "");
+      if (digits.length >= 7) {
+        const tail = digits.slice(-7);
+        if (EPD_REG_TAILS.has(tail) && !byTail.has(tail)) {
+          byTail.set(tail, {
+            ...s,
+            registerNumber: normalizeSrecRegisterNumber(s.registerNumber || tail)
+          });
+        }
+      }
+    });
+    return ELECTRONICS_PRODUCT_DESIGN_STUDENTS.map((item) => {
+      const tail = item.registerNumber.slice(-7);
+      const found = byTail.get(tail);
+      if (found) return found;
+      return {
+        id: `stu_${tail}`,
+        registerNumber: item.registerNumber,
+        rollNumber: item.rollNumber,
+        name: item.name,
+        email: `${tail}@srec.ac.in`,
+        departmentId: "dept_eee",
+        classId: item.sectionId === "sec_eee_2a" ? "cls_eee_2a" : "cls_eee_2b",
+        sectionId: item.sectionId,
+        yearNumber: 2,
+        semesterId: "sem_4",
+        isActive: true
+      };
+    }).sort((a, b) => {
+      const ia = EPD_REG_ORDER.get(String(a.registerNumber).replace(/\D/g, "").slice(-7)) ?? 999;
+      const ib = EPD_REG_ORDER.get(String(b.registerNumber).replace(/\D/g, "").slice(-7)) ?? 999;
+      return ia - ib;
+    });
+  }
+  return activeStudents
+    .filter((s) => s.sectionId === sessionOrSlot.sectionId)
+    .sort((a, b) => (a.registerNumber || "").localeCompare(b.registerNumber || ""));
+}
+__name(filterRosterForAttendanceSlot, "filterRosterForAttendanceSlot");
 export {
+  ELECTRONICS_PRODUCT_DESIGN_STUDENTS,
   buildHolidayDateSet,
   calculateAttendanceTarget,
   computeAttendanceSummary,
@@ -328,7 +439,11 @@ export {
   detectCurrentPeriod,
   detectNextPeriod,
   detectTimetableConflict,
+  filterRosterForAttendanceSlot,
   getISTDateParts,
   getPeriodDurationMinutes,
+  isElectronicsProductDesignSubject,
+  isStudentEnrolledInSubject,
+  normalizeSrecRegisterNumber,
   timeToMinutes
 };
