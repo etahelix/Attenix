@@ -3,9 +3,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import { jsx } from "react/jsx-runtime";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import {
+  clearCachedProfile,
   isEligibleAuthUser,
   isSchemaMissingError,
+  loadCachedProfile,
   logOut,
+  saveCachedProfile,
   setupNativeOAuthListener,
   signInWithCredentials,
   signInWithGoogleOAuth,
@@ -35,7 +38,13 @@ const AuthProvider = /* @__PURE__ */ __name(({ children }) => {
     const isBootstrapAdmin = email === BOOTSTRAP_ADMIN_EMAIL && isEligibleAuthUser(user);
     const oauthIntent = typeof window !== "undefined" ? window.localStorage.getItem(OAUTH_ROLE_STORAGE_KEY) : null;
     const onStudentRoute = typeof window !== "undefined" && window.location.pathname.startsWith("/login/student");
-    let adminExists = false;
+    const roleHint = oauthIntent || (onStudentRoute ? "student" : null);
+    const cached = await loadCachedProfile(user.id);
+    if (cached?.profile) {
+      setProfile(cached.profile);
+      setIsRealAdmin(Boolean(cached.isRealAdmin || (isBootstrapAdmin && roleHint !== "student")));
+    }
+    let adminExists = Boolean(cached?.isRealAdmin);
     let schemaMissing = false;
     try {
       const { data: adminRow, error: adminErr } = await supabase.from("admins").select("uid").eq("uid", user.id).maybeSingle();
@@ -45,22 +54,9 @@ const AuthProvider = /* @__PURE__ */ __name(({ children }) => {
         adminExists = Boolean(adminRow);
       }
     } catch {
-      adminExists = false;
+      adminExists = Boolean(cached?.isRealAdmin);
     }
-    const adminFlag = isBootstrapAdmin || adminExists;
-    if (!adminFlag && (oauthIntent === "student" || onStudentRoute) && !email.endsWith(ALLOWED_STUDENT_DOMAIN)) {
-      if (typeof window !== "undefined") {
-        window.localStorage.removeItem(OAUTH_ROLE_STORAGE_KEY);
-      }
-      await logOut();
-      setAuthUser(null);
-      setProfile(null);
-      setIsRealAdmin(false);
-      setAuthError(
-        `Only ${ALLOWED_STUDENT_DOMAIN} emails are allowed for students. You attempted sign-in with ${email}.`
-      );
-      return;
-    }
+    const adminFlag = (isBootstrapAdmin || adminExists) && roleHint !== "student";
     setIsRealAdmin(adminFlag);
     if (isBootstrapAdmin && !adminExists && !schemaMissing) {
       try {
@@ -123,19 +119,29 @@ const AuthProvider = /* @__PURE__ */ __name(({ children }) => {
         window.localStorage.removeItem(OAUTH_ROLE_STORAGE_KEY);
       }
       const fb = buildFallbackProfile();
-      if (!adminFlag && fb.role === "student" && !email.endsWith(ALLOWED_STUDENT_DOMAIN)) {
-        await logOut();
-        setAuthUser(null);
-        setProfile(null);
-        setAuthError(
-          `Only ${ALLOWED_STUDENT_DOMAIN} emails are allowed for students.`
-        );
-        return;
-      }
       setProfile(fb);
       return;
     }
     try {
+      const googleDisplayName = user.user_metadata?.full_name || user.user_metadata?.name || "";
+      try {
+        const { data: rpcLinked, error: rpcErr } = await supabase.rpc("link_user_profile_by_identity", {
+          p_role_hint: roleHint,
+          p_display_name: googleDisplayName
+        });
+        if (!rpcErr && rpcLinked && typeof rpcLinked === "object") {
+          const linkedProfile = toCamelRow(rpcLinked);
+          const resolvedAdminFlag = adminFlag || linkedProfile.role === "admin";
+          setIsRealAdmin(resolvedAdminFlag);
+          setProfile(linkedProfile);
+          void saveCachedProfile(user.id, { profile: linkedProfile, isRealAdmin: resolvedAdminFlag });
+          if (typeof window !== "undefined") {
+            window.localStorage.removeItem(OAUTH_ROLE_STORAGE_KEY);
+          }
+          return;
+        }
+      } catch {
+      }
       const { data: userRow, error: userErr } = await supabase.from("users").select("*").eq("uid", user.id).maybeSingle();
       if (userErr) {
         if (isSchemaMissingError(userErr)) {
@@ -146,40 +152,17 @@ const AuthProvider = /* @__PURE__ */ __name(({ children }) => {
       }
       if (userRow) {
         const existing = toCamelRow(userRow);
-        if (!adminFlag && existing.role === "student" && !email.endsWith(ALLOWED_STUDENT_DOMAIN)) {
-          if (typeof window !== "undefined") {
-            window.localStorage.removeItem(OAUTH_ROLE_STORAGE_KEY);
-          }
-          await logOut();
-          setAuthUser(null);
-          setProfile(null);
-          setIsRealAdmin(false);
-          setAuthError(
-            `Only ${ALLOWED_STUDENT_DOMAIN} emails are allowed for students.`
-          );
-          return;
-        }
         if (adminFlag && existing.role !== "admin") {
           await supabase.from("users").update({ role: "admin", is_active: true, updated_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("uid", user.id);
-          setProfile({ ...existing, role: "admin", isActive: true });
+          const resolvedAdmin = { ...existing, role: "admin", isActive: true };
+          setProfile(resolvedAdmin);
+          void saveCachedProfile(user.id, { profile: resolvedAdmin, isRealAdmin: adminFlag });
         } else {
           setProfile(existing);
+          void saveCachedProfile(user.id, { profile: existing, isRealAdmin: adminFlag });
         }
       } else {
         const candidate = buildFallbackProfile();
-        if (!adminFlag && candidate.role === "student" && !email.endsWith(ALLOWED_STUDENT_DOMAIN)) {
-          if (typeof window !== "undefined") {
-            window.localStorage.removeItem(OAUTH_ROLE_STORAGE_KEY);
-          }
-          await logOut();
-          setAuthUser(null);
-          setProfile(null);
-          setIsRealAdmin(false);
-          setAuthError(
-            `Only ${ALLOWED_STUDENT_DOMAIN} emails are allowed for students.`
-          );
-          return;
-        }
         const nowIso = (/* @__PURE__ */ new Date()).toISOString();
         const { error: upsertErr } = await supabase.from("users").upsert(
           toSnakeRow({
@@ -193,15 +176,20 @@ const AuthProvider = /* @__PURE__ */ __name(({ children }) => {
           console.warn("User profile insert note:", upsertErr);
         }
         setProfile(candidate);
+        void saveCachedProfile(user.id, { profile: candidate, isRealAdmin: adminFlag });
       }
       if (typeof window !== "undefined") {
         window.localStorage.removeItem(OAUTH_ROLE_STORAGE_KEY);
       }
       const resolvedNow = userRow ? toCamelRow(userRow) : null;
-      if (!adminFlag && !isPasswordProvider && email.endsWith(ALLOWED_STUDENT_DOMAIN) && (!resolvedNow || !resolvedNow.studentId)) {
+      if (!adminFlag && !isPasswordProvider && (!resolvedNow || !resolvedNow.studentId) && roleHint !== "teacher") {
         try {
           const emailLocal = email.split("@")[0] || "";
-          const { data: liveStudent } = await supabase.from("students").select("id, register_number, name, department_id, section_id").or(`email.ilike.${email},register_number.ilike.${emailLocal}`).limit(1).maybeSingle();
+          const cleanName = (googleDisplayName || "").trim();
+          const orFilter = cleanName
+            ? `email.ilike.${email},register_number.ilike.${emailLocal},name.ilike.%${cleanName}%`
+            : `email.ilike.${email},register_number.ilike.${emailLocal}`;
+          const { data: liveStudent } = await supabase.from("students").select("id, register_number, name, department_id, section_id").or(orFilter).limit(1).maybeSingle();
           if (liveStudent) {
             const linked = liveStudent;
             await supabase.from("users").update({
@@ -213,14 +201,18 @@ const AuthProvider = /* @__PURE__ */ __name(({ children }) => {
               updated_at: (/* @__PURE__ */ new Date()).toISOString()
             }).eq("uid", user.id);
             setProfile(
-              (prev) => prev ? {
-                ...prev,
-                studentId: linked.id,
-                registerNumber: linked.register_number,
-                departmentId: linked.department_id,
-                sectionId: linked.section_id,
-                displayName: linked.name
-              } : prev
+              (prev) => {
+                const next = prev ? {
+                  ...prev,
+                  studentId: linked.id,
+                  registerNumber: linked.register_number,
+                  departmentId: linked.department_id,
+                  sectionId: linked.section_id,
+                  displayName: linked.name
+                } : prev;
+                if (next) void saveCachedProfile(user.id, { profile: next, isRealAdmin: adminFlag });
+                return next;
+              }
             );
           }
         } catch {
@@ -242,15 +234,19 @@ const AuthProvider = /* @__PURE__ */ __name(({ children }) => {
               updated_at: (/* @__PURE__ */ new Date()).toISOString()
             }).eq("uid", user.id);
             setProfile(
-              (prev) => prev ? {
-                ...prev,
-                role: "teacher",
-                teacherId: linked.id,
-                employeeId: linked.employee_id,
-                departmentId: linked.department_id,
-                assignedSectionIds: linked.assigned_section_ids || [],
-                displayName: linked.name
-              } : prev
+              (prev) => {
+                const next = prev ? {
+                  ...prev,
+                  role: "teacher",
+                  teacherId: linked.id,
+                  employeeId: linked.employee_id,
+                  departmentId: linked.department_id,
+                  assignedSectionIds: linked.assigned_section_ids || [],
+                  displayName: linked.name
+                } : prev;
+                if (next) void saveCachedProfile(user.id, { profile: next, isRealAdmin: adminFlag });
+                return next;
+              }
             );
           } else if (email.includes("balamurugan") || emailLocal.toLowerCase() === "fac-eee01") {
             setProfile(
@@ -283,7 +279,13 @@ const AuthProvider = /* @__PURE__ */ __name(({ children }) => {
       }
     } catch (err) {
       console.error("Failed to sync Supabase user profile:", err);
-      setProfile(buildFallbackProfile());
+      if (cached?.profile) {
+        setProfile(cached.profile);
+      } else {
+        const fb = buildFallbackProfile();
+        setProfile(fb);
+        void saveCachedProfile(user.id, { profile: fb, isRealAdmin: adminFlag });
+      }
     }
   }, []);
   useEffect(() => {
@@ -355,8 +357,12 @@ const AuthProvider = /* @__PURE__ */ __name(({ children }) => {
     await signInWithCredentials(email, password);
   }, "loginWithEmail");
   const logout = /* @__PURE__ */ __name(async () => {
+    const currentUid = authUser?.id;
     if (typeof window !== "undefined") {
       window.localStorage.removeItem(OAUTH_ROLE_STORAGE_KEY);
+    }
+    if (currentUid) {
+      await clearCachedProfile(currentUid);
     }
     setPreviewOverride(null);
     setProfile(null);

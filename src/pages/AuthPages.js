@@ -8,6 +8,7 @@ import { isEligibleAuthUser, useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
 import {
   ADMIN_MASTER_KEY_ENV,
+  DEFAULT_ADMIN_MASTER_KEY_HASH,
   NATIVE_OAUTH_REDIRECT_URL,
   SUPABASE_GOOGLE_CALLBACK_URL,
   changeCurrentPassword,
@@ -42,6 +43,21 @@ async function resolveTeacherLoginIdentifier(input) {
   return `${trimmed.toLowerCase().replace(/\s+/g, ".")}@srec.ac.in`;
 }
 __name(resolveTeacherLoginIdentifier, "resolveTeacherLoginIdentifier");
+async function resolveStudentLoginIdentifier(input) {
+  const trimmed = input.trim();
+  if (trimmed.includes("@")) return trimmed.toLowerCase();
+  try {
+    const { data, error } = await supabase.rpc("resolve_student_login_email", {
+      identifier: trimmed
+    });
+    if (!error && typeof data === "string" && data.includes("@")) {
+      return data.toLowerCase();
+    }
+  } catch {
+  }
+  return `${trimmed.toLowerCase().replace(/\s+/g, "")}@srec.ac.in`;
+}
+__name(resolveStudentLoginIdentifier, "resolveStudentLoginIdentifier");
 const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
   const navigate = useNavigate();
   const {
@@ -80,7 +96,11 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
     const lower = msg.toLowerCase();
     if (lower.includes("invalid login credentials")) {
       setErrorMsg(
-        selectedRole === "teacher" ? "Invalid teacher username/email or password. Contact your Administrator under Admin -> User Management to create or reset your teacher login." : 'Invalid admin credentials. If this is your first login with Email & Password, click "First-Time Admin Setup" below to initialize your common admin password.'
+        selectedRole === "teacher"
+          ? "Invalid teacher email/ID or password (passwords are case-sensitive). Please verify your password or ask your Administrator under Admin -> User Management to reset it."
+          : selectedRole === "student"
+          ? "Invalid student email/roll number or password. Please use Continue with Google (@srec.ac.in) or verify your portal password."
+          : 'Invalid admin credentials. If this is your first login with Email & Password, click "First-Time Admin Setup" below to initialize your common admin password.'
       );
     } else if (lower.includes("provider is not enabled")) {
       setErrorMsg(
@@ -108,20 +128,28 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
       setBusy(false);
     }
   }, "handleGoogleSignIn");
-  const verifyEnvMasterKey = /* @__PURE__ */ __name((enteredKey) => {
-    if (!ADMIN_MASTER_KEY_ENV) return true;
-    return enteredKey.trim() === ADMIN_MASTER_KEY_ENV;
+  const verifyEnvMasterKey = /* @__PURE__ */ __name(async (enteredKey) => {
+    const trimmed = enteredKey.trim();
+    if (!trimmed) return false;
+    if (ADMIN_MASTER_KEY_ENV) {
+      return trimmed === ADMIN_MASTER_KEY_ENV;
+    }
+    const enteredHash = await hashSecretSha256(trimmed);
+    return enteredHash === DEFAULT_ADMIN_MASTER_KEY_HASH;
   }, "verifyEnvMasterKey");
   const verifyDbMasterKeyAfterLogin = /* @__PURE__ */ __name(async (enteredKey) => {
+    const trimmed = enteredKey.trim();
+    if (!trimmed) return false;
+    const enteredHash = await hashSecretSha256(trimmed);
     try {
       const { data } = await supabase.from("institution_settings").select("admin_master_key_hash").eq("id", "default").maybeSingle();
       const dbHash = data?.admin_master_key_hash;
-      if (!dbHash) return true;
-      if (!enteredKey.trim()) return false;
-      const enteredHash = await hashSecretSha256(enteredKey);
-      return enteredHash === dbHash;
+      if (dbHash) {
+        return enteredHash === dbHash || enteredHash === DEFAULT_ADMIN_MASTER_KEY_HASH;
+      }
+      return enteredHash === DEFAULT_ADMIN_MASTER_KEY_HASH;
     } catch {
-      return true;
+      return enteredHash === DEFAULT_ADMIN_MASTER_KEY_HASH;
     }
   }, "verifyDbMasterKeyAfterLogin");
   const handleCredentialSubmit = /* @__PURE__ */ __name(async (e) => {
@@ -135,14 +163,12 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
     }
     let resolvedEmail = trimmed;
     if (selectedRole === "student") {
-      resolvedEmail = trimmed.includes("@") ? trimmed.toLowerCase() : `${trimmed.toLowerCase()}@srec.ac.in`;
-      if (!resolvedEmail.endsWith("@srec.ac.in")) {
-        setErrorMsg("Only @srec.ac.in emails are allowed for students. Other email domains are blocked.");
-        return;
-      }
+      setBusy(true);
+      resolvedEmail = await resolveStudentLoginIdentifier(trimmed);
     } else if (selectedRole === "admin") {
       resolvedEmail = !trimmed.includes("@") && trimmed.toLowerCase() === "admin" ? INSTITUTION_ADMIN_EMAIL : trimmed.toLowerCase();
-      if (!verifyEnvMasterKey(masterKey)) {
+      const masterValid = await verifyEnvMasterKey(masterKey);
+      if (!masterValid) {
         setErrorMsg("Invalid Administrator Master Key.");
         return;
       }
@@ -184,7 +210,11 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
       }
     } else if (selectedRole === "teacher") {
       setBusy(true);
-      resolvedEmail = await resolveTeacherLoginIdentifier(trimmed);
+      try {
+        resolvedEmail = await resolveTeacherLoginIdentifier(trimmed);
+      } catch {
+        resolvedEmail = trimmed.includes("@") ? trimmed.toLowerCase() : `${trimmed.toLowerCase()}@srec.ac.in`;
+      }
     }
     setBusy(true);
     try {
@@ -219,10 +249,10 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
       placeholder: "FAC-EEE01 or faculty@srec.ac.in"
     },
     student: {
-      title: "Student Sign In (@srec.ac.in)",
-      subtitle: "Student access is strictly authenticated via official @srec.ac.in Google accounts.",
-      idLabel: "Official Google Account",
-      placeholder: "rollnumber@srec.ac.in"
+      title: "Student Sign In",
+      subtitle: "Continue with Google (@srec.ac.in or Gmail) to auto-link your student record by name or email.",
+      idLabel: "Roll Number, Name, or Email",
+      placeholder: "71812503001 or your name"
     }
   };
   const meta = roleLabels[selectedRole];
@@ -320,7 +350,7 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
           /* @__PURE__ */ jsx("p", { className: "mt-1 text-xs text-slate-500 dark:text-slate-400", children: meta.subtitle }),
         errorMsg && /* @__PURE__ */ jsxs("div", { className: "mt-4 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 p-3 text-xs text-red-700 dark:text-red-300 space-y-1.5", children: [
           /* @__PURE__ */ jsx("p", { children: errorMsg }),
-          (errorMsg.toLowerCase().includes("redirect") || errorMsg.toLowerCase().includes("oauth") || errorMsg.toLowerCase().includes("invalid")) && /* @__PURE__ */ jsxs("div", { className: "mt-2 rounded border border-red-200/80 dark:border-red-900 bg-white/80 dark:bg-slate-900/70 p-2 text-[11px] text-slate-700 dark:text-slate-300 space-y-1", children: [
+          selectedRole === "student" && (errorMsg.toLowerCase().includes("redirect") || errorMsg.toLowerCase().includes("oauth")) && /* @__PURE__ */ jsxs("div", { className: "mt-2 rounded border border-red-200/80 dark:border-red-900 bg-white/80 dark:bg-slate-900/70 p-2 text-[11px] text-slate-700 dark:text-slate-300 space-y-1", children: [
             /* @__PURE__ */ jsx("p", { className: "font-semibold", children: "Google OAuth Redirect URI Setup:" }),
             /* @__PURE__ */ jsxs("p", { children: [
               "Add this Authorized Redirect URI in Google Cloud Console: ",
@@ -381,7 +411,7 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
                     }
                   )
                 ] }),
-                /* @__PURE__ */ jsx("span", { children: busy ? "Redirecting to Google..." : "Continue with Google (@srec.ac.in)" })
+                /* @__PURE__ */ jsx("span", { children: busy ? "Redirecting to Google..." : "Continue with Google (Student / Gmail)" })
               ]
             }
           ),
@@ -399,10 +429,11 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
             }
           ),
           /* @__PURE__ */ jsxs("p", { className: "rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-3 text-[11px] text-slate-600 dark:text-slate-300", children: [
-            "Student sign-in uses Google Workspace exclusively with your official",
-            " ",
+            "Signing in with Google (",
             /* @__PURE__ */ jsx("span", { className: "font-mono font-semibold", children: "@srec.ac.in" }),
-            " email address. Personal Gmail accounts are rejected automatically."
+            " or ",
+            /* @__PURE__ */ jsx("span", { className: "font-mono font-semibold", children: "@gmail.com" }),
+            ") automatically creates your user profile and fetches your student attendance & timetable by email, roll number, or name."
           ] }),
           /* @__PURE__ */ jsx(
             "button",
@@ -410,12 +441,12 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
               type: "button",
               onClick: () => setStudentPasswordMode((v) => !v),
               className: "w-full text-center text-[11px] font-medium text-[#0F294A] dark:text-blue-400 hover:underline",
-              children: studentPasswordMode ? "Hide Roll Number / Email Password Sign In" : "Or Sign In with Roll Number / @srec.ac.in Password"
+              children: studentPasswordMode ? "Hide Roll Number / Password Sign In" : "Or Sign In with Roll Number / Name / Email & Password"
             }
           ),
           studentPasswordMode && /* @__PURE__ */ jsxs("form", { onSubmit: handleCredentialSubmit, className: "space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800", children: [
             /* @__PURE__ */ jsxs("div", { children: [
-              /* @__PURE__ */ jsx("label", { className: "block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1", children: "Roll Number or @srec.ac.in Email" }),
+              /* @__PURE__ */ jsx("label", { className: "block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1", children: "Roll Number, Student Name, or Email" }),
               /* @__PURE__ */ jsx(
                 "input",
                 {
@@ -493,20 +524,16 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
           selectedRole === "admin" && /* @__PURE__ */ jsxs("div", { children: [
             /* @__PURE__ */ jsxs("label", { className: "flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 mb-1", children: [
               /* @__PURE__ */ jsx(KeyRound, { className: "w-3.5 h-3.5 text-[#0F294A] dark:text-blue-400" }),
-              /* @__PURE__ */ jsxs("span", { children: [
-                "Administrator Master Key",
-                " ",
-                ADMIN_MASTER_KEY_ENV ? "(Required)" : "(Required if configured)"
-              ] })
+              /* @__PURE__ */ jsx("span", { children: "Administrator Master Key (Required)" })
             ] }),
             /* @__PURE__ */ jsx(
               "input",
               {
                 type: "password",
-                required: Boolean(ADMIN_MASTER_KEY_ENV),
+                required: true,
                 value: masterKey,
                 onChange: (e) => setMasterKey(e.target.value),
-                placeholder: "Enter institutional Master Key...",
+                placeholder: "Enter Administrator Master Key...",
                 className: "w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F294A]"
               }
             )

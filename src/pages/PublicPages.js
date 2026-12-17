@@ -2,7 +2,8 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 import { jsx, jsxs } from "react/jsx-runtime";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
+import { isEligibleAuthUser, useAuth } from "../contexts/AuthContext";
 import {
   ArrowRight,
   BookOpen,
@@ -122,7 +123,12 @@ const PublicFooter = /* @__PURE__ */ __name(() => /* @__PURE__ */ jsx("footer", 
     /* @__PURE__ */ jsx(Link, { to: "/terms", className: "hover:text-slate-900 dark:hover:text-white", children: "Terms of Use" })
   ] })
 ] }) }), "PublicFooter");
-const LandingPage = /* @__PURE__ */ __name(() => /* @__PURE__ */ jsxs("div", { className: "min-h-screen w-full overflow-x-clip flex flex-col bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100", children: [
+const LandingPage = /* @__PURE__ */ __name(() => {
+  const { authReady, authUser, profile, effectiveRole } = useAuth();
+  if (authReady && authUser && isEligibleAuthUser(authUser) && profile && effectiveRole) {
+    return /* @__PURE__ */ jsx(Navigate, { to: `/${effectiveRole}/dashboard`, replace: true });
+  }
+  return /* @__PURE__ */ jsxs("div", { className: "min-h-screen w-full overflow-x-clip flex flex-col bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100", children: [
   /* @__PURE__ */ jsx(PublicTopBar, {}),
   /* @__PURE__ */ jsxs("main", { className: "flex-1 min-w-0 w-full", children: [
     /* @__PURE__ */ jsx("section", { className: "max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-4", children: /* @__PURE__ */ jsx(
@@ -397,7 +403,8 @@ const LandingPage = /* @__PURE__ */ __name(() => /* @__PURE__ */ jsxs("div", { c
   ] }),
   /* @__PURE__ */ jsx(PublicFooter, {}),
   /* @__PURE__ */ jsx(OfflineIndicator, {})
-] }), "LandingPage");
+] });
+}, "LandingPage");
 const FeaturesPage = /* @__PURE__ */ __name(() => /* @__PURE__ */ jsxs("div", { className: "min-h-screen w-full overflow-x-clip flex flex-col bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100", children: [
   /* @__PURE__ */ jsx(PublicTopBar, {}),
   /* @__PURE__ */ jsxs("main", { className: "flex-1 w-full min-w-0 max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8 sm:space-y-10 animate-page-enter", children: [

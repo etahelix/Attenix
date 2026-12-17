@@ -131,13 +131,14 @@ const AuthRequiredStandalone = /* @__PURE__ */ __name(({ children }) => {
   return /* @__PURE__ */ jsx(Fragment, { children });
 }, "AuthRequiredStandalone");
 function AppSplashGate({ children }) {
+  const { authReady } = useAuth();
   const [bootSplash, setBootSplash] = useState(true);
   useEffect(() => {
-    const timer = setTimeout(() => setBootSplash(false), 950);
+    const timer = setTimeout(() => setBootSplash(false), 850);
     return () => clearTimeout(timer);
   }, []);
-  if (bootSplash) {
-    return /* @__PURE__ */ jsx(AppIconLoadingScreen, { subtitle: "Starting A T T E N I X..." });
+  if (bootSplash || !authReady) {
+    return /* @__PURE__ */ jsx(AppIconLoadingScreen, { subtitle: !authReady ? "Restoring Institutional Session..." : "Starting A T T E N I X..." });
   }
   return children;
 }

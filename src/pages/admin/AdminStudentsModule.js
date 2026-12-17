@@ -245,8 +245,8 @@ const AdminStudentFormPage = /* @__PURE__ */ __name(({ mode }) => {
       return;
     }
     const cleanEmail = email.trim().toLowerCase();
-    if (cleanEmail && !cleanEmail.endsWith("@srec.ac.in")) {
-      showToast("Invalid student email", "error", "Only @srec.ac.in emails are allowed for students.");
+    if (cleanEmail && !cleanEmail.endsWith("@srec.ac.in") && !cleanEmail.endsWith("@gmail.com")) {
+      showToast("Invalid student email", "error", "Use an @srec.ac.in or @gmail.com email address for students.");
       return;
     }
     setSaving(true);

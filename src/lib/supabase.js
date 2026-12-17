@@ -4,12 +4,78 @@ import { createClient } from "@supabase/supabase-js";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
+import { Preferences } from "@capacitor/preferences";
 import supabaseConfig from "../../supabase-config.json";
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || supabaseConfig.supabaseUrl;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || supabaseConfig.supabasePublishableKey;
 const SUPABASE_PROJECT_URL = SUPABASE_URL;
 const SUPABASE_GOOGLE_CALLBACK_URL = `${SUPABASE_URL}/auth/v1/callback`;
 const NATIVE_OAUTH_REDIRECT_URL = "com.etahelix.attenix://auth-callback";
+const PROFILE_CACHE_PREFIX = "attenix_profile_cache_";
+const persistentAuthStorage = {
+  getItem: async (key) => {
+    try {
+      if (typeof window !== "undefined") {
+        const localVal = window.localStorage.getItem(key);
+        if (localVal !== null) return localVal;
+      }
+      const { value } = await Preferences.get({ key });
+      if (value !== null && typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(key, value);
+        } catch {
+        }
+      }
+      return value;
+    } catch {
+      return typeof window !== "undefined" ? window.localStorage.getItem(key) : null;
+    }
+  },
+  setItem: async (key, value) => {
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(key, value);
+      } catch {
+      }
+    }
+    try {
+      await Preferences.set({ key, value });
+    } catch {
+    }
+  },
+  removeItem: async (key) => {
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.removeItem(key);
+      } catch {
+      }
+    }
+    try {
+      await Preferences.remove({ key });
+    } catch {
+    }
+  }
+};
+async function saveCachedProfile(uid, payload) {
+  if (!uid) return;
+  await persistentAuthStorage.setItem(`${PROFILE_CACHE_PREFIX}${uid}`, JSON.stringify(payload));
+}
+__name(saveCachedProfile, "saveCachedProfile");
+async function loadCachedProfile(uid) {
+  if (!uid) return null;
+  try {
+    const raw = await persistentAuthStorage.getItem(`${PROFILE_CACHE_PREFIX}${uid}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+__name(loadCachedProfile, "loadCachedProfile");
+async function clearCachedProfile(uid) {
+  if (!uid) return;
+  await persistentAuthStorage.removeItem(`${PROFILE_CACHE_PREFIX}${uid}`);
+}
+__name(clearCachedProfile, "clearCachedProfile");
 function isTransientTrafficError(error) {
   if (!error || typeof error !== "object") return false;
   const err = error;
@@ -40,7 +106,8 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: true,
-    flowType: "pkce"
+    flowType: "pkce",
+    storage: persistentAuthStorage
   }
 });
 var OperationType = /* @__PURE__ */ ((OperationType2) => {
@@ -122,15 +189,13 @@ const signInWithGoogleOAuth = /* @__PURE__ */ __name(async (redirectPath = "/log
     ? `${origin}${redirectPath}`
     : NATIVE_OAUTH_REDIRECT_URL;
   const inIframe = !isNative && typeof window !== "undefined" && window.self !== window.top;
-  const isStudentLogin = redirectPath.includes("student");
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: {
       redirectTo,
       skipBrowserRedirect: isNative || inIframe,
       queryParams: {
-        prompt: "select_account",
-        ...(isStudentLogin ? { hd: "srec.ac.in" } : {})
+        prompt: "select_account"
       }
     }
   });
@@ -254,6 +319,7 @@ const provisionEmailPasswordAccount = /* @__PURE__ */ __name(async (email, passw
   };
 }, "provisionEmailPasswordAccount");
 const ADMIN_MASTER_KEY_ENV = import.meta.env.VITE_ADMIN_MASTER_KEY?.trim() || "";
+const DEFAULT_ADMIN_MASTER_KEY_HASH = "141f7b6a433edeea269f15e776027c62ceee638d2e92773e5fddaaae0718f1e9";
 async function hashSecretSha256(value) {
   const encoded = new TextEncoder().encode(value.trim());
   const digest = await crypto.subtle.digest("SHA-256", encoded);
@@ -262,18 +328,22 @@ async function hashSecretSha256(value) {
 __name(hashSecretSha256, "hashSecretSha256");
 export {
   ADMIN_MASTER_KEY_ENV,
+  DEFAULT_ADMIN_MASTER_KEY_HASH,
   NATIVE_OAUTH_REDIRECT_URL,
   OperationType,
   SUPABASE_GOOGLE_CALLBACK_URL,
   SUPABASE_PROJECT_URL,
   changeCurrentPassword,
+  clearCachedProfile,
   handleSupabaseError,
   hashSecretSha256,
   isEligibleAuthUser,
   isSchemaMissingError,
   isTransientTrafficError,
+  loadCachedProfile,
   logOut,
   provisionEmailPasswordAccount,
+  saveCachedProfile,
   sendResetEmail,
   setupNativeOAuthListener,
   signInWithCredentials,
