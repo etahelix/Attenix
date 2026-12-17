@@ -201,3 +201,133 @@
     color: #0f172a !important;
   }
 }
+
+/* ATTENIX Enhanced Attendance Register Table Styling */
+.attenix-table-shell {
+  border-radius: 0.9rem;
+  border: 1px solid rgba(15, 41, 74, 0.14);
+  background: #ffffff;
+  box-shadow: 0 10px 28px -12px rgba(15, 41, 74, 0.16), 0 2px 6px -2px rgba(15, 41, 74, 0.06);
+  overflow-x: auto;
+}
+
+.dark .attenix-table-shell {
+  border-color: rgba(148, 163, 184, 0.18);
+  background: #0f172a;
+  box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.55);
+}
+
+.attenix-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.8125rem;
+}
+
+.attenix-table thead tr {
+  background: linear-gradient(90deg, #0F294A 0%, #153661 55%, #0D5C6B 100%);
+  color: #ffffff;
+}
+
+.attenix-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding: 0.72rem 0.85rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 2px solid rgba(20, 184, 166, 0.55);
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  white-space: nowrap;
+}
+
+.attenix-table thead th:last-child {
+  border-right: none;
+}
+
+.attenix-table tbody tr {
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.attenix-table tbody tr:nth-child(odd) {
+  background-color: #ffffff;
+}
+
+.attenix-table tbody tr:nth-child(even) {
+  background-color: #f8fafc;
+}
+
+.dark .attenix-table tbody tr:nth-child(odd) {
+  background-color: #0f172a;
+}
+
+.dark .attenix-table tbody tr:nth-child(even) {
+  background-color: rgba(30, 41, 59, 0.48);
+}
+
+.attenix-table tbody tr:hover {
+  background-color: rgba(20, 184, 166, 0.08);
+}
+
+.dark .attenix-table tbody tr:hover {
+  background-color: rgba(20, 184, 166, 0.14);
+}
+
+.attenix-table tbody td {
+  padding: 0.55rem 0.85rem;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+  border-right: 1px solid rgba(226, 232, 240, 0.55);
+  vertical-align: middle;
+}
+
+.dark .attenix-table tbody td {
+  border-bottom-color: rgba(51, 65, 85, 0.7);
+  border-right-color: rgba(51, 65, 85, 0.45);
+}
+
+.attenix-table tbody td:last-child {
+  border-right: none;
+}
+
+.attenix-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.attenix-reg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.55rem;
+  border-radius: 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #0F294A;
+  background: rgba(15, 41, 74, 0.06);
+  border: 1px solid rgba(15, 41, 74, 0.12);
+}
+
+.dark .attenix-reg-pill {
+  color: #5eead4;
+  background: rgba(20, 184, 166, 0.12);
+  border-color: rgba(94, 234, 212, 0.22);
+}
+
+.attenix-att-btn {
+  height: 2rem;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  transition: transform 120ms ease, box-shadow 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.attenix-att-btn:hover {
+  transform: translateY(-1px);
+}
+
+.attenix-att-btn-active {
+  box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.26);
+}

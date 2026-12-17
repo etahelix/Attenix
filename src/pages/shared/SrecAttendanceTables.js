@@ -24,6 +24,8 @@ import {
   buildHolidayDateSet,
   computeAttendanceSummary,
   computeLectureHoursSummary,
+  detectCurrentPeriod,
+  detectNextPeriod,
   getISTDateParts
 } from "../../lib/attendanceMath";
 import {
@@ -333,9 +335,19 @@ const TeacherAttendanceTablePage = /* @__PURE__ */ __name(({
       return;
     }
     if (!selectableSlots.some((s) => s.key === selectedSlotKey)) {
+      const todayStr = getISTDateParts().dateStr;
+      if (selectedDate === todayStr && daySlots.length > 0) {
+        const curP = detectCurrentPeriod(periods);
+        const nextP = detectNextPeriod(periods);
+        const curMatch = curP && selectableSlots.find((s) => s.periodNumber === curP.periodNumber);
+        const nextMatch = nextP && selectableSlots.find((s) => s.periodNumber === nextP.periodNumber);
+        const picked = curMatch || nextMatch || selectableSlots[0];
+        setSelectedSlotKey(picked.key);
+        return;
+      }
       setSelectedSlotKey(selectableSlots[0].key);
     }
-  }, [selectableSlots, selectedSlotKey]);
+  }, [selectableSlots, selectedSlotKey, selectedDate, daySlots.length, periods]);
   const activeSlot = useMemo(
     () => selectableSlots.find((s) => s.key === selectedSlotKey) || selectableSlots[0] || null,
     [selectableSlots, selectedSlotKey]
@@ -432,6 +444,19 @@ const TeacherAttendanceTablePage = /* @__PURE__ */ __name(({
     });
     return map;
   }, [roster, activeSlot, records, resolvedTeacherId, settings, sessionsById, holidaysSet]);
+  const studentCumulativeStats = useMemo(() => {
+    const map = /* @__PURE__ */ new Map();
+    roster.forEach((stu) => {
+      const recs = records.filter((r) => r.studentId === stu.id);
+      const sum = computeAttendanceSummary(recs, settings, sessionsById, holidaysSet);
+      map.set(stu.id, {
+        attended: sum.attended,
+        conducted: sum.conducted,
+        percentage: sum.percentage
+      });
+    });
+    return map;
+  }, [roster, records, settings, sessionsById, holidaysSet]);
   const counts = useMemo(() => {
     const c = { P: 0, A: 0, L: 0, OD: 0, LV: 0, Sus: 0, NM: 0 };
     roster.forEach((stu) => {
@@ -446,12 +471,6 @@ const TeacherAttendanceTablePage = /* @__PURE__ */ __name(({
       [studentId]: { ...prev[studentId] || { studentId, remarks: "" }, status }
     }));
   }, "setStudentStatus");
-  const setStudentRemarks = /* @__PURE__ */ __name((studentId, remarks) => {
-    setEntriesMap((prev) => ({
-      ...prev,
-      [studentId]: { ...prev[studentId] || { studentId, status: "P" }, remarks }
-    }));
-  }, "setStudentRemarks");
   const markAll = /* @__PURE__ */ __name((status) => {
     setEntriesMap((prev) => {
       const copy = { ...prev };
@@ -508,17 +527,18 @@ const TeacherAttendanceTablePage = /* @__PURE__ */ __name(({
       title: `${teacher.name} \u2014 ${activeSession.subjectCode} ${activeSession.subjectName} (${secName})`,
       institutionName: settings.institutionName,
       dateRange: `${activeSession.date} \xB7 Period ${activeSession.periodNumber} (${activeSlot?.startTime || ""}\u2013${activeSlot?.endTime || ""})`,
-      columns: ["S.No", "Roll Number", "Name of the Student", "Status", "Remarks", "Subject %"],
+      columns: ["S.No", "Roll Number", "Name of the Student", "Status", "Cumulative %", "Subject %"],
       rows: filteredRoster.map((stu, idx) => {
         const entry = entriesMap[stu.id];
         const st = entry?.status || "P";
         const subStat = studentSubjectStats.get(stu.id);
+        const cumStat = studentCumulativeStats.get(stu.id);
         return [
           idx + 1,
           stu.registerNumber,
           stu.name,
           st,
-          entry?.remarks || "",
+          cumStat && cumStat.conducted > 0 ? `${cumStat.percentage}% (${cumStat.attended}/${cumStat.conducted})` : "\u2014",
           subStat && subStat.conducted > 0 ? `${subStat.percentage}% (${subStat.attended}/${subStat.conducted})` : "\u2014"
         ];
       }),
@@ -666,6 +686,30 @@ const TeacherAttendanceTablePage = /* @__PURE__ */ __name(({
           "Show all weekly periods"
         ] }) })
       ] }),
+      selectableSlots.length > 0 && /* @__PURE__ */ jsx("div", { className: "flex flex-wrap gap-2 pt-1", children: selectableSlots.map((slot) => {
+        const isCurrent = activeSlot?.key === slot.key;
+        const sec = sections.find((s) => s.id === slot.sectionId);
+        const secName = sec?.name || slot.sectionId;
+        const isEeeB = (slot.sectionId || "").includes("2b") || secName.toUpperCase().includes("EEE B");
+        return /* @__PURE__ */ jsxs(
+          "button",
+          {
+            type: "button",
+            onClick: () => setSelectedSlotKey(slot.key),
+            className: `inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-all ${isCurrent ? "bg-[#0F294A] text-white border-[#0F294A] shadow-sm ring-2 ring-teal-400/50" : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800"}`,
+            children: [
+              /* @__PURE__ */ jsxs("span", { className: "font-bold", children: [
+                DAY_NAMES[slot.dayOfWeek]?.slice(0, 3),
+                " \xB7 P",
+                slot.periodNumber
+              ] }),
+              /* @__PURE__ */ jsx("span", { className: `px-1.5 py-0.5 rounded text-[10px] font-bold ${isCurrent ? "bg-teal-400 text-[#0F294A]" : isEeeB ? "bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-200" : "bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-200"}`, children: secName }),
+              /* @__PURE__ */ jsx("span", { className: "opacity-80 truncate max-w-[140px]", children: slot.subjectCode || slot.subjectName })
+            ]
+          },
+          slot.key
+        );
+      }) }),
       /* @__PURE__ */ jsxs("div", { className: "flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800", children: [
         /* @__PURE__ */ jsxs("div", { className: "flex gap-2", children: [
           /* @__PURE__ */ jsxs(
@@ -840,23 +884,32 @@ const TeacherAttendanceTablePage = /* @__PURE__ */ __name(({
           )
         ] })
       ] }),
-      /* @__PURE__ */ jsx("div", { className: "bg-white dark:bg-slate-900 overflow-x-auto", children: /* @__PURE__ */ jsxs("table", { className: "w-full text-xs text-left border-collapse border-2 border-slate-900 dark:border-slate-500", children: [
-        /* @__PURE__ */ jsx("thead", { children: /* @__PURE__ */ jsxs("tr", { className: "bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-slate-100", children: [
-          /* @__PURE__ */ jsx("th", { className: "py-1.5 px-2 w-12 border-2 border-slate-900 dark:border-slate-500 font-bold text-center", children: "S.No" }),
-          /* @__PURE__ */ jsx("th", { className: "py-1.5 px-2 border-2 border-slate-900 dark:border-slate-500 font-bold", children: "Roll Number" }),
-          /* @__PURE__ */ jsx("th", { className: "py-1.5 px-2 border-2 border-slate-900 dark:border-slate-500 font-bold", children: "Name of the Student" }),
-          /* @__PURE__ */ jsx("th", { className: "py-1.5 px-2 border-2 border-slate-900 dark:border-slate-500 font-bold text-center", children: "Attendance (P / A / OD / Sus)" }),
-          /* @__PURE__ */ jsx("th", { className: "py-1.5 px-2 border-2 border-slate-900 dark:border-slate-500 font-bold min-w-[140px]", children: "Remarks" }),
-          /* @__PURE__ */ jsx("th", { className: "py-1.5 px-2 border-2 border-slate-900 dark:border-slate-500 font-bold text-right", children: "Subject %" })
+      /* @__PURE__ */ jsx("div", { className: "attenix-table-shell", children: /* @__PURE__ */ jsxs("table", { className: "attenix-table text-left", children: [
+        /* @__PURE__ */ jsx("thead", { children: /* @__PURE__ */ jsxs("tr", { children: [
+          /* @__PURE__ */ jsx("th", { className: "w-14 text-center", children: "S.No" }),
+          /* @__PURE__ */ jsx("th", { children: "Roll / Register No" }),
+          /* @__PURE__ */ jsx("th", { children: "Name of the Student" }),
+          /* @__PURE__ */ jsx("th", { className: "text-center", children: "Attendance (P / A / OD / Sus)" }),
+          /* @__PURE__ */ jsx("th", { className: "text-right min-w-[155px]", children: "Cumulative %" }),
+          /* @__PURE__ */ jsx("th", { className: "text-right min-w-[120px]", children: "Subject %" })
         ] }) }),
         /* @__PURE__ */ jsx("tbody", { children: filteredRoster.map((stu, idx) => {
           const entry = entriesMap[stu.id] || { studentId: stu.id, status: "P", remarks: "" };
           const subStat = studentSubjectStats.get(stu.id);
-          return /* @__PURE__ */ jsxs("tr", { className: "hover:bg-slate-50 dark:hover:bg-slate-800/40", children: [
-            /* @__PURE__ */ jsx("td", { className: "py-0.5 px-2 tabular-nums text-center font-medium border-2 border-slate-800 dark:border-slate-600", children: idx + 1 }),
-            /* @__PURE__ */ jsx("td", { className: "py-0.5 px-2 font-mono font-semibold border-2 border-slate-800 dark:border-slate-600 whitespace-nowrap", children: stu.registerNumber }),
-            /* @__PURE__ */ jsx("td", { className: "py-0.5 px-2 font-medium text-slate-900 dark:text-slate-100 border-2 border-slate-800 dark:border-slate-600 whitespace-nowrap", children: stu.name }),
-            /* @__PURE__ */ jsx("td", { className: "p-0.5 border-2 border-slate-800 dark:border-slate-600", children: /* @__PURE__ */ jsx("div", { className: "grid grid-cols-4 gap-0.5 min-w-[180px]", children: MARK_STATUSES.map((code) => {
+          const cumStat = studentCumulativeStats.get(stu.id);
+          const isLowCum = cumStat && cumStat.conducted > 0 && cumStat.percentage < settings.minAttendancePercent;
+          const statusAccent = entry.status === "P" ? "border-l-4 border-l-emerald-600" : entry.status === "A" ? "border-l-4 border-l-red-600" : entry.status === "OD" ? "border-l-4 border-l-blue-600" : entry.status === "Sus" ? "border-l-4 border-l-purple-600" : "border-l-4 border-l-slate-300 dark:border-l-slate-700";
+          return /* @__PURE__ */ jsxs("tr", { children: [
+            /* @__PURE__ */ jsx("td", { className: `tabular-nums text-center font-semibold text-slate-600 dark:text-slate-300 ${statusAccent}`, children: idx + 1 }),
+            /* @__PURE__ */ jsx("td", { className: "whitespace-nowrap", children: /* @__PURE__ */ jsxs("span", { className: "attenix-reg-pill", children: [
+              stu.rollNumber ? /* @__PURE__ */ jsxs("span", { className: "text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#0F294A] text-white dark:bg-teal-600", children: [
+                "#",
+                stu.rollNumber
+              ] }) : null,
+              /* @__PURE__ */ jsx("span", { children: stu.registerNumber || stu.rollNumber || "\u2014" })
+            ] }) }),
+            /* @__PURE__ */ jsx("td", { className: "font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap", children: stu.name }),
+            /* @__PURE__ */ jsx("td", { children: /* @__PURE__ */ jsx("div", { className: "grid grid-cols-4 gap-1.5 min-w-[205px]", children: MARK_STATUSES.map((code) => {
               const selected = entry.status === code;
               const meta = STATUS_META[code];
               return /* @__PURE__ */ jsx(
@@ -865,26 +918,44 @@ const TeacherAttendanceTablePage = /* @__PURE__ */ __name(({
                   type: "button",
                   onClick: () => setStudentStatus(stu.id, code),
                   title: meta.label,
-                  className: `h-7 px-1.5 border text-[11px] font-bold tracking-tight transition-colors rounded-none ${selected ? `${meta.bg} ${meta.text} border-slate-950 dark:border-white` : "border-slate-400 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"}`,
+                  className: `attenix-att-btn px-2 border ${selected ? `${meta.bg} ${meta.text} border-transparent attenix-att-btn-active ring-2 ring-offset-1 ring-[#0F294A]/25 dark:ring-white/30` : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-slate-400"}`,
                   children: meta.short
                 },
                 code
               );
             }) }) }),
-            /* @__PURE__ */ jsx("td", { className: "p-0.5 border-2 border-slate-800 dark:border-slate-600", children: /* @__PURE__ */ jsx(
-              "input",
-              {
-                type: "text",
-                value: entry.remarks,
-                onChange: (e) => setStudentRemarks(stu.id, e.target.value),
-                placeholder: "Note...",
-                className: "w-full rounded-none border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-800 px-1.5 py-0.5 text-xs focus:outline-none focus:border-slate-900"
-              }
-            ) }),
-            /* @__PURE__ */ jsx("td", { className: "py-0.5 px-2 text-right tabular-nums font-semibold border-2 border-slate-800 dark:border-slate-600 whitespace-nowrap", children: subStat && subStat.conducted > 0 ? /* @__PURE__ */ jsxs(
+            /* @__PURE__ */ jsx("td", { className: "text-right whitespace-nowrap", children: cumStat && cumStat.conducted > 0 ? /* @__PURE__ */ jsxs("div", { className: "inline-flex flex-col items-end gap-1", children: [
+              /* @__PURE__ */ jsxs("div", { className: "inline-flex items-center gap-1.5 tabular-nums", children: [
+                /* @__PURE__ */ jsxs(
+                  "span",
+                  {
+                    className: `px-2 py-0.5 rounded-full text-xs font-bold ${isLowCum ? "bg-red-100 text-red-800 dark:bg-red-950/70 dark:text-red-300" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"}`,
+                    children: [
+                      cumStat.percentage,
+                      "%"
+                    ]
+                  }
+                ),
+                /* @__PURE__ */ jsxs("span", { className: "text-[11px] font-medium text-slate-500 dark:text-slate-400", children: [
+                  "(",
+                  cumStat.attended,
+                  "/",
+                  cumStat.conducted,
+                  ")"
+                ] })
+              ] }),
+              /* @__PURE__ */ jsx("div", { className: "w-24 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden", children: /* @__PURE__ */ jsx(
+                "div",
+                {
+                  className: `h-full rounded-full transition-all ${isLowCum ? "bg-red-600" : "bg-emerald-600"}`,
+                  style: { width: `${Math.min(100, Math.max(0, cumStat.percentage))}%` }
+                }
+              ) })
+            ] }) : /* @__PURE__ */ jsx("span", { className: "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400", children: "New \xB7 0/0" }) }),
+            /* @__PURE__ */ jsx("td", { className: "text-right tabular-nums font-semibold whitespace-nowrap", children: subStat && subStat.conducted > 0 ? /* @__PURE__ */ jsxs(
               "span",
               {
-                className: subStat.percentage < settings.minAttendancePercent ? "text-red-700 dark:text-red-400" : "text-emerald-800 dark:text-emerald-400",
+                className: `px-2 py-0.5 rounded-md text-xs ${subStat.percentage < settings.minAttendancePercent ? "bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300" : "bg-teal-50 text-teal-800 dark:bg-teal-950/50 dark:text-teal-300"}`,
                 children: [
                   subStat.percentage,
                   "% (",

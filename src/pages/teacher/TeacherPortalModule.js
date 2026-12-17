@@ -257,8 +257,12 @@ const TeacherDashboardPage = /* @__PURE__ */ __name(() => {
       const match = myTodaySessions.find((s) => s.periodNumber === currentPeriod.periodNumber);
       if (match) return match;
     }
+    if (nextPeriod) {
+      const upcomingMatch = myTodaySessions.find((s) => s.periodNumber === nextPeriod.periodNumber);
+      if (upcomingMatch) return upcomingMatch;
+    }
     return myTodaySessions.find((s) => s.submissionStatus !== "submitted" && s.submissionStatus !== "cancelled") || myTodaySessions[0] || null;
-  }, [currentPeriod, myTodaySessions]);
+  }, [currentPeriod, nextPeriod, myTodaySessions]);
   const myDraftOrPending = useMemo(
     () => sessions.filter(
       (s) => (s.teacherId === teacherId || s.coTeacherIds?.includes(teacherId) || s.substituteTeacherId === teacherId) && (s.submissionStatus === "pending" || s.submissionStatus === "draft")
@@ -841,29 +845,18 @@ const MarkAttendancePage = /* @__PURE__ */ __name(() => {
   const { showToast } = useToast();
   const { dateStr } = getISTDateParts();
   const currentP = detectCurrentPeriod(periods);
-  const resolvedSession = useMemo(() => {
-    if (sessionId) {
-      const existing = sessions.find((s) => s.id === sessionId);
-      if (existing) return existing;
-      const dateMatch = sessionId.match(/^(\d{4}-\d{2}-\d{2})_/);
-      const targetDate = dateMatch ? dateMatch[1] : dateStr;
-      const { daySessions } = resolveTeacherSessionsForDate({
-        dateStr: targetDate,
-        teacher,
-        teacherId,
-        sessions,
-        timetables,
-        assignments,
-        overrides,
-        substitutions,
-        students,
-        holidays,
-        workingDays: settings.workingDays
-      });
-      return daySessions.find((s) => s.id === sessionId) || null;
+  const nextP = detectNextPeriod(periods);
+  const urlDateMatch = sessionId ? sessionId.match(/^(\d{4}-\d{2}-\d{2})_/) : null;
+  const [selectedDate, setSelectedDate] = useState(() => urlDateMatch ? urlDateMatch[1] : dateStr);
+  const [showFullWeek, setShowFullWeek] = useState(false);
+  useEffect(() => {
+    if (urlDateMatch && urlDateMatch[1] !== selectedDate) {
+      setSelectedDate(urlDateMatch[1]);
     }
-    const { daySessions: myToday } = resolveTeacherSessionsForDate({
-      dateStr,
+  }, [sessionId]);
+  const staffDayResolution = useMemo(
+    () => resolveTeacherSessionsForDate({
+      dateStr: selectedDate,
       teacher,
       teacherId,
       sessions,
@@ -874,37 +867,228 @@ const MarkAttendancePage = /* @__PURE__ */ __name(() => {
       students,
       holidays,
       workingDays: settings.workingDays
+    }),
+    [selectedDate, teacher, teacherId, sessions, timetables, assignments, overrides, substitutions, students, holidays, settings.workingDays]
+  );
+  const staffWeeklySlots = useMemo(() => {
+    if (!teacherId) return [];
+    const seen = /* @__PURE__ */ new Set();
+    const list = [];
+    const addSlot = /* @__PURE__ */ __name((slot) => {
+      const key = `${slot.dayOfWeek}_${slot.sectionId}_p${slot.periodNumber}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      list.push(slot);
+    }, "addSlot");
+    timetables.filter(
+      (t) => t.isActive && t.subjectId && t.slotType !== "break" && t.slotType !== "lunch" && t.slotType !== "free" && (isRealAdmin || t.teacherId === teacherId || t.coTeacherIds?.includes(teacherId))
+    ).forEach((t) => {
+      addSlot({
+        dayOfWeek: t.dayOfWeek,
+        periodNumber: t.periodNumber,
+        sectionId: t.sectionId,
+        classId: t.classId,
+        departmentId: t.departmentId || "dept_eee",
+        subjectId: t.subjectId,
+        subjectCode: t.subjectCode || "",
+        subjectName: t.subjectName || "Subject",
+        room: t.room || "",
+        primaryTeacherId: t.teacherId || teacherId,
+        teacherName: t.teacherName || teacher?.name || "Faculty",
+        coTeacherIds: t.coTeacherIds || []
+      });
     });
-    if (currentP) {
-      const exact = myToday.find((s) => s.periodNumber === currentP.periodNumber);
-      if (exact) return exact;
+    assignments.filter((a) => a.isActive && (isRealAdmin || a.teacherId === teacherId)).forEach((a) => {
+      addSlot({
+        dayOfWeek: a.dayOfWeek,
+        periodNumber: a.periodNumber,
+        sectionId: a.sectionId,
+        classId: a.classId,
+        departmentId: a.departmentId || "dept_eee",
+        subjectId: a.subjectId,
+        subjectCode: a.subjectCode || "",
+        subjectName: a.subjectName || "Subject",
+        room: "",
+        primaryTeacherId: a.teacherId || teacherId,
+        teacherName: a.teacherName || teacher?.name || "Faculty",
+        coTeacherIds: []
+      });
+    });
+    return list.sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.periodNumber - b.periodNumber || (a.sectionId || "").localeCompare(b.sectionId || ""));
+  }, [teacherId, isRealAdmin, timetables, assignments, teacher]);
+  const staffDaySessions = staffDayResolution.daySessions;
+  const resolvedSession = useMemo(() => {
+    if (sessionId) {
+      const existing = sessions.find((s) => s.id === sessionId);
+      if (existing) return existing;
+      const inDay = staffDaySessions.find((s) => s.id === sessionId);
+      if (inDay) return inDay;
     }
-    return myToday.find((s) => s.submissionStatus !== "submitted" && s.submissionStatus !== "cancelled") || myToday[0] || null;
-  }, [
-    sessionId,
-    sessions,
-    dateStr,
-    teacher,
-    teacherId,
-    timetables,
-    assignments,
-    overrides,
-    substitutions,
-    students,
-    holidays,
-    settings.workingDays,
-    currentP
-  ]);
+    if (selectedDate === dateStr) {
+      if (currentP) {
+        const exact = staffDaySessions.find((s) => s.periodNumber === currentP.periodNumber);
+        if (exact) return exact;
+      }
+      if (nextP) {
+        const upcoming = staffDaySessions.find((s) => s.periodNumber === nextP.periodNumber);
+        if (upcoming) return upcoming;
+      }
+    }
+    return staffDaySessions.find((s) => s.submissionStatus !== "submitted" && s.submissionStatus !== "cancelled") || staffDaySessions[0] || null;
+  }, [sessionId, sessions, staffDaySessions, selectedDate, dateStr, currentP, nextP]);
+  const switchToStaffSlot = /* @__PURE__ */ __name((slotOrSession, targetDate = selectedDate) => {
+    if (slotOrSession.id && slotOrSession.date) {
+      navigate(`/teacher/attendance/mark/${slotOrSession.id}`);
+      return;
+    }
+    const baseId = `${targetDate}_${slotOrSession.sectionId}_p${slotOrSession.periodNumber}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+    setSelectedDate(targetDate);
+    navigate(`/teacher/attendance/mark/${baseId}`);
+  }, "switchToStaffSlot");
+  const getNextDateForDayOfWeek = /* @__PURE__ */ __name((targetDow) => {
+    const curDow = getDayOfWeekFromDateStr(selectedDate);
+    const diff = targetDow - curDow;
+    return shiftDateStr(selectedDate, diff);
+  }, "getNextDateForDayOfWeek");
   const roster = useMemo(() => {
     if (!resolvedSession) return [];
     return students.filter((s) => s.sectionId === resolvedSession.sectionId && s.isActive).sort((a, b) => (a.registerNumber || "").localeCompare(b.registerNumber || ""));
   }, [resolvedSession, students]);
+  const sessionsById = useMemo(() => new Map(sessions.map((s) => [s.id, s])), [sessions]);
+  const holidaysSet = useMemo(() => buildHolidayDateSet(holidays), [holidays]);
+  const studentCumulativeStats = useMemo(() => {
+    const map = /* @__PURE__ */ new Map();
+    roster.forEach((stu) => {
+      const stuRecs = records.filter((r) => r.studentId === stu.id);
+      const sum = computeAttendanceSummary(stuRecs, settings, sessionsById, holidaysSet);
+      map.set(stu.id, sum);
+    });
+    return map;
+  }, [roster, records, settings, sessionsById, holidaysSet]);
   const [entriesMap, setEntriesMap] = useState({});
   const [undoStack, setUndoStack] = useState([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const staffTimetableBar = /* @__PURE__ */ jsxs("div", { className: "rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3", children: [
+    /* @__PURE__ */ jsxs("div", { className: "flex flex-wrap items-center justify-between gap-3", children: [
+      /* @__PURE__ */ jsxs("div", { children: [
+        /* @__PURE__ */ jsxs("p", { className: "text-xs font-bold uppercase tracking-wider text-[#0F294A] dark:text-teal-400", children: [
+          "Staff Timetable Schedule \xB7 ",
+          teacher?.name || "Faculty"
+        ] }),
+        /* @__PURE__ */ jsxs("p", { className: "text-[11px] text-slate-500 dark:text-slate-400", children: [
+          DAY_NAMES[staffDayResolution.dayOfWeek] || "Academic Day",
+          " (",
+          selectedDate,
+          ") \xB7 ",
+          staffDaySessions.length,
+          " scheduled period(s) on this day"
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxs("div", { className: "flex flex-wrap items-center gap-2", children: [
+        /* @__PURE__ */ jsx(
+          "input",
+          {
+            type: "date",
+            value: selectedDate,
+            onChange: (e) => {
+              const nextDate = e.target.value;
+              setSelectedDate(nextDate);
+              const { daySessions: nextDay } = resolveTeacherSessionsForDate({
+                dateStr: nextDate,
+                teacher,
+                teacherId,
+                sessions,
+                timetables,
+                assignments,
+                overrides,
+                substitutions,
+                students,
+                holidays,
+                workingDays: settings.workingDays
+              });
+              if (nextDay[0]) {
+                navigate(`/teacher/attendance/mark/${nextDay[0].id}`);
+              }
+            },
+            className: "rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-medium"
+          }
+        ),
+        selectedDate !== dateStr && /* @__PURE__ */ jsx(
+          "button",
+          {
+            type: "button",
+            onClick: () => {
+              setSelectedDate(dateStr);
+              const { daySessions: todayList } = resolveTeacherSessionsForDate({
+                dateStr,
+                teacher,
+                teacherId,
+                sessions,
+                timetables,
+                assignments,
+                overrides,
+                substitutions,
+                students,
+                holidays,
+                workingDays: settings.workingDays
+              });
+              const pick = (currentP && todayList.find((s) => s.periodNumber === currentP.periodNumber)) || (nextP && todayList.find((s) => s.periodNumber === nextP.periodNumber)) || todayList[0];
+              if (pick) navigate(`/teacher/attendance/mark/${pick.id}`);
+            },
+            className: "rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800",
+            children: "Today"
+          }
+        ),
+        /* @__PURE__ */ jsx(
+          "button",
+          {
+            type: "button",
+            onClick: () => setShowFullWeek((v) => !v),
+            className: `rounded-lg px-3 py-1.5 text-xs font-medium border ${showFullWeek ? "bg-[#0F294A] text-white border-[#0F294A]" : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"}`,
+            children: showFullWeek ? `This Day Only (${staffDaySessions.length})` : `Full Weekly Timetable (${staffWeeklySlots.length})`
+          }
+        )
+      ] })
+    ] }),
+    /* @__PURE__ */ jsx("div", { className: "flex flex-wrap gap-2", children: (showFullWeek ? staffWeeklySlots : staffDaySessions).map((item) => {
+      const targetDate = showFullWeek ? getNextDateForDayOfWeek(item.dayOfWeek) : selectedDate;
+      const itemId = item.id || `${targetDate}_${item.sectionId}_p${item.periodNumber}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+      const isSelected = resolvedSession?.id === itemId || (resolvedSession?.date === targetDate && resolvedSession?.sectionId === item.sectionId && resolvedSession?.periodNumber === item.periodNumber);
+      const secLabel = sections.find((s) => s.id === item.sectionId)?.name || item.sectionId;
+      const pMeta = periods.find((p) => p.periodNumber === item.periodNumber);
+      const isLiveNow = targetDate === dateStr && currentP?.periodNumber === item.periodNumber;
+      const isEeeB = (item.sectionId || "").includes("2b") || secLabel.toUpperCase().includes("EEE B");
+      return /* @__PURE__ */ jsxs(
+        "button",
+        {
+          type: "button",
+          onClick: () => switchToStaffSlot(item, targetDate),
+          className: `text-left rounded-xl border px-3 py-2 text-xs transition-all ${isSelected ? "bg-[#0F294A] text-white border-[#0F294A] shadow-md ring-2 ring-teal-400/50" : "border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 hover:border-[#0F294A]/50 hover:bg-slate-100 dark:hover:bg-slate-800"}`,
+          children: [
+            /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-1.5 font-bold", children: [
+              showFullWeek && /* @__PURE__ */ jsx("span", { className: `text-[10px] px-1.5 py-0.5 rounded ${isSelected ? "bg-white/15 text-white" : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"}`, children: DAY_NAMES[item.dayOfWeek]?.slice(0, 3) }),
+              /* @__PURE__ */ jsxs("span", { children: [
+                "P",
+                item.periodNumber
+              ] }),
+              /* @__PURE__ */ jsx("span", { className: `px-1.5 py-0.5 rounded text-[10px] font-bold ${isSelected ? "bg-teal-400 text-[#0F294A]" : isEeeB ? "bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-200" : "bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-200"}`, children: secLabel }),
+              isLiveNow && /* @__PURE__ */ jsx("span", { className: "px-1.5 py-0.5 rounded bg-emerald-500 text-white text-[9px] uppercase", children: "Live" }),
+              item.submissionStatus === "submitted" && /* @__PURE__ */ jsx("span", { className: "px-1.5 py-0.5 rounded bg-emerald-600/90 text-white text-[9px]", children: "Saved" })
+            ] }),
+            /* @__PURE__ */ jsxs("div", { className: `mt-0.5 truncate max-w-[230px] text-[11px] ${isSelected ? "text-blue-100" : "text-slate-600 dark:text-slate-300"}`, children: [
+              item.subjectCode ? `${item.subjectCode} \xB7 ` : "",
+              item.subjectName,
+              pMeta ? ` (${pMeta.startTime}\u2013${pMeta.endTime})` : ""
+            ] })
+          ]
+        },
+        `${targetDate}_${item.sectionId}_${item.periodNumber}`
+      );
+    }) })
+  ] });
   useEffect(() => {
     if (!resolvedSession) return;
     const existingRecords = records.filter((r) => r.sessionId === resolvedSession.id);
@@ -925,14 +1109,26 @@ const MarkAttendancePage = /* @__PURE__ */ __name(() => {
     setUndoStack([]);
   }, [resolvedSession?.id, roster.length, records.length, drafts.length]);
   if (!resolvedSession) {
-    return /* @__PURE__ */ jsx(
-      EmptyState,
-      {
-        title: "No active period session selected",
-        description: "Pick a pending or scheduled session from Today's Schedule to begin marking attendance.",
-        action: /* @__PURE__ */ jsx(Link, { to: "/teacher/schedule", className: "rounded-lg bg-[#0F294A] px-4 py-2 text-sm font-medium text-white", children: "View Today's Schedule" })
-      }
-    );
+    return /* @__PURE__ */ jsxs("div", { className: "space-y-4", children: [
+      /* @__PURE__ */ jsx(SrecLetterheadBanner, {}),
+      staffTimetableBar,
+      /* @__PURE__ */ jsx(
+        EmptyState,
+        {
+          title: `No scheduled period for ${teacher?.name || "faculty"} on ${DAY_NAMES[staffDayResolution.dayOfWeek] || selectedDate}`,
+          description: "Click 'Full Weekly Timetable' above or pick a teaching day to mark attendance according to the staff timetable.",
+          action: /* @__PURE__ */ jsx(
+            "button",
+            {
+              type: "button",
+              onClick: () => setShowFullWeek(true),
+              className: "rounded-lg bg-[#0F294A] px-4 py-2 text-sm font-medium text-white",
+              children: "Show Weekly Staff Timetable"
+            }
+          )
+        }
+      )
+    ] });
   }
   const authorized = isRealAdmin || resolvedSession.teacherId === teacherId || resolvedSession.coTeacherIds?.includes(teacherId) || resolvedSession.substituteTeacherId === teacherId;
   if (!authorized) {
@@ -955,12 +1151,6 @@ const MarkAttendancePage = /* @__PURE__ */ __name(() => {
       [studentId]: { ...prev[studentId] || { studentId, remarks: "" }, status }
     }));
   }, "setStudentStatus");
-  const setStudentRemarks = /* @__PURE__ */ __name((studentId, remarks) => {
-    setEntriesMap((prev) => ({
-      ...prev,
-      [studentId]: { ...prev[studentId] || { studentId, status: "NM" }, remarks }
-    }));
-  }, "setStudentRemarks");
   const markAll = /* @__PURE__ */ __name((status) => {
     pushUndo(entriesMap);
     setEntriesMap((prev) => {
@@ -1029,6 +1219,7 @@ const MarkAttendancePage = /* @__PURE__ */ __name(() => {
   const pSlot = periods.find((p) => p.periodNumber === resolvedSession.periodNumber);
   return /* @__PURE__ */ jsxs("div", { className: "space-y-4", children: [
     /* @__PURE__ */ jsx(SrecLetterheadBanner, {}),
+    staffTimetableBar,
     /* @__PURE__ */ jsx(
       PageHeader,
       {
@@ -1160,21 +1351,30 @@ const MarkAttendancePage = /* @__PURE__ */ __name(() => {
         )) })
       ] })
     ] }),
-    filteredRoster.length === 0 ? /* @__PURE__ */ jsx(EmptyState, { title: "No students match filter", description: "Clear search or status filter to see the class roster." }) : /* @__PURE__ */ jsx("div", { className: "bg-white dark:bg-slate-900 overflow-x-auto", children: /* @__PURE__ */ jsxs("table", { className: "w-full text-left text-xs border-collapse border-2 border-slate-900 dark:border-slate-500", children: [
-      /* @__PURE__ */ jsx("thead", { children: /* @__PURE__ */ jsxs("tr", { className: "bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-slate-100", children: [
-        /* @__PURE__ */ jsx("th", { className: "py-1.5 px-2 w-12 border-2 border-slate-900 dark:border-slate-500 font-bold text-center", children: "S.No" }),
-        /* @__PURE__ */ jsx("th", { className: "py-1.5 px-2 border-2 border-slate-900 dark:border-slate-500 font-bold", children: "Roll Number" }),
-        /* @__PURE__ */ jsx("th", { className: "py-1.5 px-2 border-2 border-slate-900 dark:border-slate-500 font-bold", children: "Student Name" }),
-        /* @__PURE__ */ jsx("th", { className: "py-1.5 px-2 border-2 border-slate-900 dark:border-slate-500 font-bold text-center", children: "Attendance (P / A / OD / Sus)" }),
-        /* @__PURE__ */ jsx("th", { className: "py-1.5 px-2 border-2 border-slate-900 dark:border-slate-500 font-bold min-w-[140px]", children: "Remarks" })
+    filteredRoster.length === 0 ? /* @__PURE__ */ jsx(EmptyState, { title: "No students match filter", description: "Clear search or status filter to see the class roster." }) : /* @__PURE__ */ jsx("div", { className: "attenix-table-shell", children: /* @__PURE__ */ jsxs("table", { className: "attenix-table text-left", children: [
+      /* @__PURE__ */ jsx("thead", { children: /* @__PURE__ */ jsxs("tr", { children: [
+        /* @__PURE__ */ jsx("th", { className: "w-14 text-center", children: "S.No" }),
+        /* @__PURE__ */ jsx("th", { children: "Roll / Register No" }),
+        /* @__PURE__ */ jsx("th", { children: "Student Name" }),
+        /* @__PURE__ */ jsx("th", { className: "text-center", children: "Attendance (P / A / OD / Sus)" }),
+        /* @__PURE__ */ jsx("th", { className: "text-right min-w-[160px]", children: "Cumulative %" })
       ] }) }),
       /* @__PURE__ */ jsx("tbody", { children: filteredRoster.map((stu, idx) => {
         const entry = entriesMap[stu.id] || { studentId: stu.id, status: "NM", remarks: "" };
-        return /* @__PURE__ */ jsxs("tr", { className: "hover:bg-slate-50 dark:hover:bg-slate-800/30", children: [
-          /* @__PURE__ */ jsx("td", { className: "py-0.5 px-2 tabular-nums text-center font-medium border-2 border-slate-800 dark:border-slate-600", children: idx + 1 }),
-          /* @__PURE__ */ jsx("td", { className: "py-0.5 px-2 font-mono font-semibold border-2 border-slate-800 dark:border-slate-600 whitespace-nowrap", children: stu.registerNumber }),
-          /* @__PURE__ */ jsx("td", { className: "py-0.5 px-2 font-medium border-2 border-slate-800 dark:border-slate-600 whitespace-nowrap", children: stu.name }),
-          /* @__PURE__ */ jsx("td", { className: "p-0.5 border-2 border-slate-800 dark:border-slate-600", children: /* @__PURE__ */ jsx("div", { className: "grid grid-cols-4 gap-0.5 min-w-[180px]", children: MARK_STATUSES.map((code) => {
+        const cum = studentCumulativeStats.get(stu.id);
+        const isLow = cum && cum.conducted > 0 && cum.percentage < settings.minAttendancePercent;
+        const statusAccent = entry.status === "P" ? "border-l-4 border-l-emerald-600" : entry.status === "A" ? "border-l-4 border-l-red-600" : entry.status === "OD" ? "border-l-4 border-l-blue-600" : entry.status === "Sus" ? "border-l-4 border-l-purple-600" : "border-l-4 border-l-slate-300 dark:border-l-slate-700";
+        return /* @__PURE__ */ jsxs("tr", { children: [
+          /* @__PURE__ */ jsx("td", { className: `tabular-nums text-center font-semibold text-slate-600 dark:text-slate-300 ${statusAccent}`, children: idx + 1 }),
+          /* @__PURE__ */ jsx("td", { className: "whitespace-nowrap", children: /* @__PURE__ */ jsxs("span", { className: "attenix-reg-pill", children: [
+            stu.rollNumber ? /* @__PURE__ */ jsxs("span", { className: "text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#0F294A] text-white dark:bg-teal-600", children: [
+              "#",
+              stu.rollNumber
+            ] }) : null,
+            /* @__PURE__ */ jsx("span", { children: stu.registerNumber || stu.rollNumber || "\u2014" })
+          ] }) }),
+          /* @__PURE__ */ jsx("td", { className: "font-semibold text-slate-900 dark:text-white whitespace-nowrap", children: stu.name }),
+          /* @__PURE__ */ jsx("td", { children: /* @__PURE__ */ jsx("div", { className: "grid grid-cols-4 gap-1.5 min-w-[205px]", children: MARK_STATUSES.map((code) => {
             const selected = entry.status === code;
             const meta = STATUS_META[code];
             return /* @__PURE__ */ jsx(
@@ -1183,22 +1383,40 @@ const MarkAttendancePage = /* @__PURE__ */ __name(() => {
                 type: "button",
                 onClick: () => setStudentStatus(stu.id, code),
                 title: meta.label,
-                className: `h-7 px-1.5 border text-[11px] font-bold transition-colors rounded-none ${selected ? `${meta.bg} ${meta.text} border-slate-950 dark:border-white` : "border-slate-400 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"}`,
+                className: `attenix-att-btn px-2 border ${selected ? `${meta.bg} ${meta.text} border-transparent attenix-att-btn-active ring-2 ring-offset-1 ring-[#0F294A]/25 dark:ring-white/30` : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-slate-400"}`,
                 children: code
               },
               code
             );
           }) }) }),
-          /* @__PURE__ */ jsx("td", { className: "p-0.5 border-2 border-slate-800 dark:border-slate-600", children: /* @__PURE__ */ jsx(
-            "input",
-            {
-              type: "text",
-              value: entry.remarks,
-              onChange: (e) => setStudentRemarks(stu.id, e.target.value),
-              placeholder: "Note...",
-              className: "w-full rounded-none border border-slate-400 dark:border-slate-600 bg-white dark:bg-slate-800 px-1.5 py-0.5 text-xs focus:outline-none focus:border-slate-900"
-            }
-          ) })
+          /* @__PURE__ */ jsx("td", { className: "text-right whitespace-nowrap", children: cum && cum.conducted > 0 ? /* @__PURE__ */ jsxs("div", { className: "inline-flex flex-col items-end gap-1", children: [
+            /* @__PURE__ */ jsxs("div", { className: "inline-flex items-center gap-1.5 tabular-nums", children: [
+              /* @__PURE__ */ jsxs(
+                "span",
+                {
+                  className: `px-2 py-0.5 rounded-full text-xs font-bold ${isLow ? "bg-red-100 text-red-800 dark:bg-red-950/70 dark:text-red-300" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"}`,
+                  children: [
+                    cum.percentage,
+                    "%"
+                  ]
+                }
+              ),
+              /* @__PURE__ */ jsxs("span", { className: "text-[11px] font-medium text-slate-500 dark:text-slate-400", children: [
+                "(",
+                cum.attended,
+                "/",
+                cum.conducted,
+                ")"
+              ] })
+            ] }),
+            /* @__PURE__ */ jsx("div", { className: "w-24 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden", children: /* @__PURE__ */ jsx(
+              "div",
+              {
+                className: `h-full rounded-full transition-all ${isLow ? "bg-red-600" : "bg-emerald-600"}`,
+                style: { width: `${Math.min(100, Math.max(0, cum.percentage))}%` }
+              }
+            ) })
+          ] }) : /* @__PURE__ */ jsx("span", { className: "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400", children: "New \xB7 0/0" }) })
         ] }, stu.id);
       }) })
     ] }) }),

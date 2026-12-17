@@ -554,6 +554,13 @@ function App() {
     /* @__PURE__ */ jsx(
       Route,
       {
+        path: "/teacher/attendance/mark",
+        element: /* @__PURE__ */ jsx(ProtectedPortalRoute, { allowedRoles: ["teacher"], children: /* @__PURE__ */ jsx(MarkAttendancePage, {}) })
+      }
+    ),
+    /* @__PURE__ */ jsx(
+      Route,
+      {
         path: "/teacher/attendance/mark/:sessionId",
         element: /* @__PURE__ */ jsx(ProtectedPortalRoute, { allowedRoles: ["teacher"], children: /* @__PURE__ */ jsx(MarkAttendancePage, {}) })
       }

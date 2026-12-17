@@ -27,6 +27,23 @@ const DEFAULT_SETTINGS = {
   onDutyCountsAsPresent: true,
   maintenanceMode: false
 };
+const LEGACY_DEMO_STUDENT_NAMES = new Set([
+  "aarav kumar",
+  "ananya ramesh",
+  "bharath sundar",
+  "deepika sri",
+  "eshwar prasad"
+]);
+function filterActiveRealStudents(rows) {
+  return (rows || []).filter((s) => {
+    const norm = (s?.name || "").trim().toLowerCase();
+    if (LEGACY_DEMO_STUDENT_NAMES.has(norm)) return false;
+    const hasReg = Boolean((s?.registerNumber || "").trim());
+    const hasRoll = Boolean((s?.rollNumber || "").trim());
+    return hasReg || hasRoll;
+  });
+}
+__name(filterActiveRealStudents, "filterActiveRealStudents");
 function stripUndefined(obj) {
   const out = {};
   Object.entries(obj).forEach(([k, v]) => {
@@ -223,7 +240,7 @@ const DataProvider = /* @__PURE__ */ __name(({ children }) => {
             queryList("users", 300),
             queryList("backups", 50)
           ]);
-          setStudents(stuRes);
+          setStudents(filterActiveRealStudents(stuRes));
           setTeachers(teaRes);
           setAssignments(asgRes);
           setTimetables(ttRes);
@@ -274,7 +291,7 @@ const DataProvider = /* @__PURE__ */ __name(({ children }) => {
               (q) => q.eq("teacher_id", teacherId)
             )
           ]);
-          setStudents(stuRes);
+          setStudents(filterActiveRealStudents(stuRes));
           setLeaveRequests(lvRes);
           setOnDutyRequests(odRes);
           setTeachers(teaRes);
@@ -296,7 +313,7 @@ const DataProvider = /* @__PURE__ */ __name(({ children }) => {
             queryList("leave_requests", 100, (q) => q.eq("student_uid", uid)),
             queryList("on_duty_requests", 100, (q) => q.eq("student_uid", uid))
           ]);
-          setStudents(stuRes);
+          setStudents(filterActiveRealStudents(stuRes));
           setAssignments(asgRes);
           setTimetables(ttRes);
           setSessions(sessRes);
