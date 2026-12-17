@@ -198,7 +198,7 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
             );
             setAdminSetupMode(false);
           } else {
-            await loginWithEmail(resolvedEmail, password);
+            await loginWithEmail(resolvedEmail, password, "admin");
             showToast("Administrator account activated & signed in", "success");
           }
         } catch (err) {
@@ -218,7 +218,7 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
     }
     setBusy(true);
     try {
-      await loginWithEmail(resolvedEmail, password);
+      await loginWithEmail(resolvedEmail, password, selectedRole);
       if (selectedRole === "admin") {
         const masterOk = await verifyDbMasterKeyAfterLogin(masterKey);
         if (!masterOk) {
@@ -301,7 +301,7 @@ const LoginPortalPage = /* @__PURE__ */ __name(({ forcedRole }) => {
             {
               id: "student",
               title: "Student",
-              desc: "Official @srec.ac.in Google Workspace sign-in & attendance portal",
+              desc: "Sign in with @srec.ac.in or Gmail (auto-linked to your register number)",
               icon: GraduationCap,
               accent: "border-teal-200 dark:border-teal-800/70 hover:border-teal-500 bg-teal-50/40 dark:bg-teal-950/20"
             },

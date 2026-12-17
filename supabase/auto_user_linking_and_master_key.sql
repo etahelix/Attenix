@@ -316,7 +316,10 @@ declare
   v_meta_name   text;
   v_raw_name    text;
   v_norm_name   text;
+  v_alpha_name  text;
   v_norm_local  text;
+  v_alpha_local text;
+  v_name_words  text[];
   v_is_admin    boolean := false;
   v_existing    public.users%rowtype;
   v_student     public.students%rowtype;
@@ -336,9 +339,18 @@ begin
   from auth.users
   where id = auth.uid();
 
-  v_meta_name := coalesce(nullif(trim(v_raw_name), ''), v_email_local, 'User');
-  v_norm_name := regexp_replace(lower(v_meta_name), '[^a-z0-9]', '', 'g');
-  v_norm_local := regexp_replace(v_email_local, '[^a-z0-9]', '', 'g');
+  v_meta_name   := coalesce(nullif(trim(v_raw_name), ''), v_email_local, 'User');
+  v_norm_name   := regexp_replace(lower(v_meta_name), '[^a-z0-9]', '', 'g');
+  v_alpha_name  := regexp_replace(lower(v_meta_name), '[^a-z]', '', 'g');
+  v_norm_local  := regexp_replace(v_email_local, '[^a-z0-9]', '', 'g');
+  v_alpha_local := regexp_replace(v_email_local, '[^a-z]', '', 'g');
+  select coalesce(array_agg(w), '{}')
+  into v_name_words
+  from (
+    select w
+    from unnest(regexp_split_to_array(lower(regexp_replace(v_meta_name, '[^a-zA-Z]+', ' ', 'g')), '\s+')) as w
+    where length(w) >= 3
+  ) words;
 
   select * into v_existing from public.users where uid = v_uid;
 
@@ -417,7 +429,7 @@ begin
     end if;
   end if;
 
-  -- Match Student by email, register number, OR normalized Google/Gmail name
+  -- Match Student by email, register number, normalized/alpha Gmail name, alpha email local, or multi-word tokens
   select * into v_student
   from public.students s
   where s.is_active = true
@@ -425,15 +437,40 @@ begin
       lower(coalesce(s.email, '')) = v_email
       or lower(s.register_number) = v_email_local
       or (length(v_norm_name) >= 4 and regexp_replace(lower(s.name), '[^a-z0-9]', '', 'g') = v_norm_name)
+      or (length(v_alpha_name) >= 4 and regexp_replace(lower(s.name), '[^a-z]', '', 'g') = v_alpha_name)
       or (length(v_norm_name) >= 5 and regexp_replace(lower(s.name), '[^a-z0-9]', '', 'g') like '%' || v_norm_name || '%')
+      or (length(v_alpha_name) >= 5 and regexp_replace(lower(s.name), '[^a-z]', '', 'g') like '%' || v_alpha_name || '%')
       or (length(v_norm_local) >= 5 and regexp_replace(lower(s.name), '[^a-z0-9]', '', 'g') like '%' || v_norm_local || '%')
+      or (
+        length(v_alpha_local) >= 5 and (
+          regexp_replace(lower(s.name), '[^a-z]', '', 'g') = v_alpha_local
+          or regexp_replace(lower(s.name), '[^a-z]', '', 'g') like '%' || v_alpha_local || '%'
+          or v_alpha_local like '%' || regexp_replace(lower(s.name), '[^a-z]', '', 'g') || '%'
+        )
+      )
+      or (
+        coalesce(array_length(v_name_words, 1), 0) >= 2
+        and not exists (
+          select 1 from unnest(v_name_words) w
+          where lower(s.name) not like '%' || w || '%'
+        )
+      )
+      or (
+        coalesce(array_length(v_name_words, 1), 0) = 1
+        and length(v_name_words[1]) >= 5
+        and lower(s.name) like '%' || v_name_words[1] || '%'
+      )
     )
   order by
     case
       when lower(coalesce(s.email, '')) = v_email then 1
       when lower(s.register_number) = v_email_local then 2
       when regexp_replace(lower(s.name), '[^a-z0-9]', '', 'g') = v_norm_name then 3
-      else 4
+      when regexp_replace(lower(s.name), '[^a-z]', '', 'g') = v_alpha_name then 4
+      when length(v_alpha_local) >= 5 and regexp_replace(lower(s.name), '[^a-z]', '', 'g') = v_alpha_local then 5
+      when coalesce(array_length(v_name_words, 1), 0) >= 2
+        and not exists (select 1 from unnest(v_name_words) w where lower(s.name) not like '%' || w || '%') then 6
+      else 7
     end
   limit 1;
 
@@ -482,6 +519,105 @@ end;
 $$;
 
 grant execute on function public.link_user_profile_by_identity(text, text) to authenticated;
+
+-- ----------------------------------------------------------------------------
+-- 6b. Instant Self-Link RPC for Students by Register Number / Email / Name
+-- ----------------------------------------------------------------------------
+create or replace function public.link_student_self_by_register(
+  p_identifier text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  v_uid        text := auth.uid()::text;
+  v_email      text := lower(trim(coalesce(auth.jwt()->>'email', '')));
+  v_clean      text := lower(trim(coalesce(p_identifier, '')));
+  v_norm       text := regexp_replace(v_clean, '[^a-z0-9]', '', 'g');
+  v_alpha      text := regexp_replace(v_clean, '[^a-z]', '', 'g');
+  v_words      text[];
+  v_student    public.students%rowtype;
+  v_existing   public.users%rowtype;
+begin
+  if v_uid is null or v_uid = '' then
+    raise exception 'Not authenticated';
+  end if;
+  if v_clean = '' then
+    raise exception 'Enter a Register Number or Student Name';
+  end if;
+
+  select coalesce(array_agg(w), '{}')
+  into v_words
+  from (
+    select w
+    from unnest(regexp_split_to_array(lower(regexp_replace(v_clean, '[^a-zA-Z]+', ' ', 'g')), '\s+')) as w
+    where length(w) >= 3
+  ) words;
+
+  select * into v_student
+  from public.students s
+  where s.is_active = true
+    and (
+      lower(s.register_number) = v_clean
+      or lower(s.id) = v_clean
+      or lower(coalesce(s.email, '')) = v_clean
+      or regexp_replace(lower(s.register_number), '[^a-z0-9]', '', 'g') = v_norm
+      or (length(v_norm) >= 4 and regexp_replace(lower(s.name), '[^a-z0-9]', '', 'g') = v_norm)
+      or (length(v_alpha) >= 4 and regexp_replace(lower(s.name), '[^a-z]', '', 'g') = v_alpha)
+      or (
+        coalesce(array_length(v_words, 1), 0) >= 2
+        and not exists (
+          select 1 from unnest(v_words) w
+          where lower(s.name) not like '%' || w || '%'
+        )
+      )
+      or (length(v_norm) >= 5 and regexp_replace(lower(s.name), '[^a-z0-9]', '', 'g') like '%' || v_norm || '%')
+    )
+  order by
+    case
+      when lower(s.register_number) = v_clean then 1
+      when lower(coalesce(s.email, '')) = v_clean then 2
+      when regexp_replace(lower(s.name), '[^a-z0-9]', '', 'g') = v_norm then 3
+      else 4
+    end
+  limit 1;
+
+  if v_student.id is null then
+    return null;
+  end if;
+
+  update public.students
+  set uid = v_uid,
+      updated_at = now()
+  where id = v_student.id;
+
+  insert into public.users (
+    uid, email, display_name, role, student_id, register_number,
+    department_id, section_id, is_active, theme, language, notifications_enabled,
+    created_at, updated_at
+  ) values (
+    v_uid, v_email, v_student.name, 'student', v_student.id, v_student.register_number,
+    v_student.department_id, v_student.section_id, true, 'light', 'en-IN', true, now(), now()
+  )
+  on conflict (uid) do update set
+    email = coalesce(nullif(v_email, ''), public.users.email),
+    display_name = v_student.name,
+    role = 'student',
+    student_id = v_student.id,
+    register_number = v_student.register_number,
+    department_id = v_student.department_id,
+    section_id = v_student.section_id,
+    is_active = true,
+    updated_at = now();
+
+  select * into v_existing from public.users where uid = v_uid;
+  return to_jsonb(v_existing);
+end;
+$$;
+
+grant execute on function public.link_student_self_by_register(text) to authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 7. Ensure students_select RLS allows reading linked student row (Gmail + @srec.ac.in)

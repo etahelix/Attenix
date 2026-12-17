@@ -1,7 +1,7 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 import { jsx, jsxs } from "react/jsx-runtime";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
@@ -34,6 +34,73 @@ import {
 import { EmptyState, PageHeader, StatCard, STATUS_META, StatusLabel } from "../../components/UI";
 import { StudentAvatar } from "../../components/BrandAssets";
 const DAY_NAMES = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+function AutoLinkStudentCard() {
+  const { authUser, profile, linkStudentAccount, refreshProfile } = useAuth();
+  const { refreshData } = useData();
+  const [identifier, setIdentifier] = useState(profile?.registerNumber || "");
+  const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
+  const autoRetriedRef = useRef(false);
+  useEffect(() => {
+    if (autoRetriedRef.current || !authUser?.id) return;
+    autoRetriedRef.current = true;
+    void refreshProfile?.();
+  }, [authUser?.id, refreshProfile]);
+  const handleAutoLink = /* @__PURE__ */ __name(async (e) => {
+    e.preventDefault();
+    setErrorMsg("");
+    setSuccessMsg("");
+    if (!identifier.trim()) {
+      setErrorMsg("Enter your Register Number (e.g. 2503132) or your full student name.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await linkStudentAccount(identifier.trim());
+      if (!res?.ok) {
+        setErrorMsg(res?.error || "Could not match that Register Number or name. Check spelling and try again.");
+      } else {
+        setSuccessMsg(`Linked automatically to ${res.profile?.displayName || "your student profile"} (${res.profile?.registerNumber || ""}). Loading your dashboard...`);
+        void refreshData?.();
+      }
+    } catch (err) {
+      setErrorMsg(err?.message || "Auto-linking failed.");
+    } finally {
+      setBusy(false);
+    }
+  }, "handleAutoLink");
+  return /* @__PURE__ */ jsxs("div", { className: "rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/90 dark:bg-amber-950/40 p-4 sm:p-5 space-y-3", children: [
+    /* @__PURE__ */ jsxs("div", { children: [
+      /* @__PURE__ */ jsx("p", { className: "text-sm font-semibold text-amber-900 dark:text-amber-200", children: "Link Your Student Register Number Automatically" }),
+      /* @__PURE__ */ jsx("p", { className: "text-xs text-amber-800/90 dark:text-amber-300/90 mt-1", children: "Your Google account name/email did not match a register number automatically. Enter your SREC Register Number (e.g. 2503132 or 71812503001) or your full student name to link your dashboard immediately." })
+    ] }),
+    errorMsg && /* @__PURE__ */ jsx("div", { className: "rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 px-3 py-2 text-xs text-red-700 dark:text-red-300", children: errorMsg }),
+    successMsg && /* @__PURE__ */ jsx("div", { className: "rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300", children: successMsg }),
+    /* @__PURE__ */ jsxs("form", { onSubmit: handleAutoLink, className: "flex flex-col sm:flex-row gap-2.5", children: [
+      /* @__PURE__ */ jsx(
+        "input",
+        {
+          type: "text",
+          value: identifier,
+          onChange: (e) => setIdentifier(e.target.value),
+          placeholder: "Register Number or Full Name (e.g. 2503132)",
+          className: "flex-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0F294A]"
+        }
+      ),
+      /* @__PURE__ */ jsx(
+        "button",
+        {
+          type: "submit",
+          disabled: busy,
+          className: "inline-flex items-center justify-center rounded-lg bg-[#0F294A] hover:bg-[#173B69] disabled:opacity-60 px-4 py-2 text-sm font-medium text-white whitespace-nowrap",
+          children: busy ? "Linking..." : "Link My Register Number"
+        }
+      )
+    ] })
+  ] });
+}
+__name(AutoLinkStudentCard, "AutoLinkStudentCard");
 function useCurrentStudent() {
   const { effectiveStudentId, effectiveSectionId, isRealAdmin } = useAuth();
   const { students } = useData();
@@ -136,7 +203,7 @@ const StudentDashboardPage = /* @__PURE__ */ __name(() => {
         }
       )
     ] }),
-    !studentId && /* @__PURE__ */ jsx("div", { className: "rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 text-sm text-amber-800 dark:text-amber-200", children: "Your account is not linked to a Student Register Number yet. Ask your institution administrator to link your account in User Management." }),
+    !studentId && /* @__PURE__ */ jsx(AutoLinkStudentCard, {}),
     isShortage && /* @__PURE__ */ jsxs("div", { className: "rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3", children: [
       /* @__PURE__ */ jsxs("div", { className: "flex items-start gap-2.5 text-sm text-red-800 dark:text-red-200", children: [
         /* @__PURE__ */ jsx(AlertTriangle, { className: "w-5 h-5 shrink-0 mt-0.5" }),
